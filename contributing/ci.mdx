@@ -1,0 +1,115 @@
+---
+title: "Continuous integration"
+description: "How GitHub Actions CI works for Element X Android: checks, reports, and running CI locally."
+---
+
+Element X Android uses **GitHub Actions** for all continuous integration. CI runs on every pull request.
+
+---
+
+## CI goals
+
+The CI is designed around these principles:
+
+1. **Fast** — developers should not wait long for results on PRs.
+2. **Reliable** — random failures erode trust; flaky tests are limited or removed.
+3. **Artifact generation** — produce APKs and reports usable by the team and community.
+4. **Local reproducibility** — everything CI does can also be run on a developer's machine.
+5. **Useful output** — logs and reports are concise, not overwhelming.
+6. **Automation** — nightly builds, translation syncs, and dependency updates run automatically.
+
+---
+
+## What CI checks
+
+<CardGroup cols={2}>
+  <Card title="Build" icon="hammer">
+    Compiles all build types and variants. Warnings are treated as errors.
+  </Card>
+  <Card title="Unit tests" icon="flask">
+    Runs `./gradlew test`, including konsist architecture tests.
+  </Card>
+  <Card title="Code quality" icon="magnifying-glass">
+    Runs detekt, ktlint, and lint checks.
+  </Card>
+  <Card title="Smoke tests" icon="mobile">
+    Runs Maestro UI smoke tests to verify the app launches and basic flows work.
+  </Card>
+  <Card title="PR checks" icon="list-check">
+    Danger validates PR form: title, labels, changelog, description.
+  </Card>
+  <Card title="Git LFS" icon="file">
+    Verifies that files which must be tracked by git-lfs are actually committed that way.
+  </Card>
+</CardGroup>
+
+---
+
+## What CI reports
+
+| Report | Tool |
+| :--- | :--- |
+| Code coverage | [Codecov](https://codecov.io) via Kover |
+| Static analysis | [SonarCloud](https://sonarcloud.io) |
+| Screenshot diffs | Uploaded as CI artifacts on screenshot test runs |
+
+---
+
+## Running CI locally
+
+To run the same quality checks that CI performs, use the local script:
+
+```bash
+./tools/quality/check.sh
+```
+
+This runs more checks than simply building and deploying. It covers formatting, static analysis, and documentation TOC verification.
+
+Individual commands:
+
+```bash
+# Build
+./gradlew assembleDebug
+
+# Unit tests (includes konsist)
+./gradlew test
+
+# Lint
+./gradlew lint
+
+# Detekt
+./gradlew detekt
+
+# ktlint (check only)
+./gradlew ktlintCheck --continue
+
+# ktlint (auto-fix)
+./gradlew ktlintFormat
+
+# Verify markdown TOCs
+./gradlew checkDocs
+```
+
+---
+
+## Notes on specific CI tasks
+
+<Accordion title="R8 (code shrinking)">
+R8 is **not run in CI** because it is too slow and would violate the "fast" goal. As a result, nightly and release builds can occasionally fail due to R8 issues that CI did not catch. When a nightly build fails, the team is notified and can react quickly.
+</Accordion>
+
+<Accordion title="Connected (Android) tests">
+The number of tests in the `androidTest` folder is deliberately limited. Connected tests require a device or emulator, are slow, and tend to fail non-deterministically — both of which conflict with the fast and reliable CI goals.
+</Accordion>
+
+<Accordion title="Screenshot recording">
+The **Record screenshots** workflow must be triggered manually (by a core team member) to update screenshot baselines after UI changes. This produces new reference images that are committed back to the repository and used in future screenshot comparison tests.
+</Accordion>
+
+<Accordion title="Nightly builds">
+A dedicated nightly workflow builds and publishes the `GplayNightly` variant to Firebase App Distribution every day from the `develop` branch.
+</Accordion>
+
+<Accordion title="Dependency updates (Renovate)">
+Renovate runs automatically and opens PRs for dependency upgrades. These PRs are reviewed by the team like any other PR.
+</Accordion>

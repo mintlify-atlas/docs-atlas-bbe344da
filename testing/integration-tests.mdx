@@ -1,0 +1,160 @@
+---
+title: "Integration tests"
+description: "Running end-to-end integration tests against a local Synapse homeserver."
+---
+
+Integration tests verify that the Matrix SDK and application code work correctly against a real homeserver. They cover account creation, login, sending encrypted messages, key backup, cross-session verification, and more.
+
+## What integration tests cover
+
+The test suite focuses primarily on the crypto layer — the most complex part of the stack. Features exercised include:
+
+- Account creation and login.
+- Sending and receiving encrypted messages.
+- Key backup and restoration.
+- Cross-signing and device verification.
+- Multi-session communication: the SDK can open multiple sessions simultaneously (for the same user or different users), enabling tests that simulate real conversations between clients on a single machine.
+
+## Prerequisites
+
+Integration tests require a homeserver running on `localhost`. The recommended setup uses [Synapse](https://github.com/matrix-org/synapse/), the reference Matrix homeserver.
+
+You will need:
+
+- **Python 3**
+- **pip** with `virtualenv` support
+- **Docker** is not required — Synapse runs directly in a Python virtualenv.
+- An **Android Emulator** (recommended over a real device, because tests connect to `http://10.0.2.2:8080`, which is the emulator's alias for the host machine's `localhost`).
+
+## Install and run Synapse
+
+<Steps>
+  <Step title="Install virtualenv">
+    ```bash
+    python3 -m pip install virtualenv
+    ```
+  </Step>
+  <Step title="Clone the Synapse repository">
+    <CodeGroup>
+
+    ```bash HTTPS
+    git clone -b develop https://github.com/matrix-org/synapse.git
+    ```
+
+    ```bash SSH
+    git clone -b develop git@github.com:matrix-org/synapse.git
+    ```
+
+    </CodeGroup>
+
+    The `develop` branch is checked out by default.
+  </Step>
+  <Step title="Create a virtualenv and start Synapse">
+    Run the following from inside the cloned `synapse/` directory:
+
+    ```bash
+    virtualenv -p python3 env
+    source env/bin/activate
+    pip install -e .
+    demo/start.sh --no-rate-limit
+    ```
+
+    Alternatively, install the latest released package instead of a cloned branch:
+
+    ```bash
+    pip install matrix-synapse
+    ```
+
+    After a successful start, three federated Synapse instances are running at:
+
+    - `http://127.0.0.1:8080/`
+    - `http://127.0.0.1:8081/`
+    - `http://127.0.0.1:8082/`
+
+    Each should display **"It Works! Synapse is running"** in a browser.
+  </Step>
+  <Step title="Set the public base URL (first run only)">
+    On your first run, stop the demo and edit `demo/etc/8080.config` to set:
+
+    ```
+    public_baseurl: http://10.0.2.2:8080/
+    ```
+
+    Then restart Synapse:
+
+    ```bash
+    demo/stop.sh
+    demo/start.sh --no-rate-limit
+    ```
+
+    This ensures the Android Emulator can reach the homeserver via the `10.0.2.2` loopback alias.
+  </Step>
+</Steps>
+
+## Running the tests
+
+With Synapse running, execute the connected Android tests from the repository root. The tests live in `androidTest` source sets across the project:
+
+```bash
+./gradlew connectedAndroidTest
+```
+
+To run a specific module's connected tests (for example, the push store):
+
+```bash
+./gradlew :libraries:pushstore:impl:connectedAndroidTest
+```
+
+<Note>
+Run these tests using an Android Emulator, not a physical device. The tests connect to `http://10.0.2.2:8080`, which only resolves correctly from inside an emulator.
+</Note>
+
+## Stopping Synapse
+
+```bash
+./demo/stop.sh
+deactivate
+```
+
+The `deactivate` command exits the Python virtualenv.
+
+## Maestro UI tests
+
+In addition to integration tests, the project uses [Maestro](https://maestro.mobile.dev/) for end-to-end navigation tests across the full application. Maestro tests are YAML files that drive the app through real user flows (login, room navigation, messaging). They run on CI via Maestro Cloud and are not part of the standard `./gradlew test` run. See `.maestro/README.md` in the repository for setup and local execution instructions.
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Android Emulator cannot reach the homeserver">
+    Open the browser on the Emulator and navigate to `http://10.0.2.2:8080`. You should see the **"Synapse is running"** message.
+
+    If the page does not load, Synapse may not be running or may be bound to a different interface. Confirm the demo server started without errors and that no firewall rule is blocking the port.
+  </Accordion>
+  <Accordion title="Tests partially run but some fail with 'Unable to contact localhost:8080'">
+    This happens when the `public_baseurl` in Synapse's configuration does not match the address the tests connect to.
+
+    Ensure `demo/etc/8080.config` contains:
+
+    ```
+    public_baseurl: http://10.0.2.2:8080/
+    ```
+
+    After editing, restart Synapse:
+
+    ```bash
+    ./demo/stop.sh
+    ./demo/start.sh --no-rate-limit
+    ```
+  </Accordion>
+  <Accordion title="virtualenv command fails">
+    If `virtualenv -p python3 env` fails, try one of the following alternatives:
+
+    ```bash
+    python3 -m venv env
+    ```
+
+    ```bash
+    python3 -m virtualenv env
+    ```
+  </Accordion>
+</AccordionGroup>

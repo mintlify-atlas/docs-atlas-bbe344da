@@ -1,0 +1,127 @@
+---
+title: "Screenshot tests"
+description: "Pixel-perfect UI regression testing with Paparazzi and ComposablePreviewScanner."
+---
+
+Screenshot tests capture the rendered output of every Composable preview and compare it against a stored baseline on every pull request, catching unintended visual regressions automatically.
+
+## Overview
+
+Element X uses [Paparazzi](https://github.com/cashapp/paparazzi) to render, record, and verify Composables without a physical device or emulator. All `@Preview`-annotated composables are discovered automatically by [ComposablePreviewScanner](https://github.com/sergio-sastre/ComposablePreviewScanner) and included in the screenshot test suite.
+
+Snapshot verification runs on every pull request as part of the `tests.yml` workflow.
+
+Snapshots are stored under `:tests:uitests/src/test/snapshots` using [Git LFS](https://git-lfs.com/) because PNG files produce large and noisy binary diffs in regular Git history.
+
+## Setup
+
+<Steps>
+  <Step title="Install Git LFS">
+    Install Git LFS through your package manager.
+
+    <CodeGroup>
+
+    ```bash macOS (Homebrew)
+    brew install git-lfs
+    ```
+
+    ```bash Arch Linux
+    yay -S git-lfs
+    ```
+
+    </CodeGroup>
+  </Step>
+  <Step title="Enable Git LFS for this repository">
+    Run the following from the repository root to install the LFS hooks locally:
+
+    ```bash
+    git lfs install --local
+    ```
+
+    Once installed, `git push` and `git pull` automatically include LFS content.
+  </Step>
+  <Step title="Verify the setup">
+    Run the validation script provided in the repository:
+
+    ```bash
+    ./tools/git/validate_lfs.sh
+    ```
+
+    The CI also runs this check on every pull request.
+  </Step>
+</Steps>
+
+## Recording screenshots
+
+<Warning>
+Do not commit locally recorded screenshots. Binary PNG files differ between developer environments (OS rendering, font hinting, GPU drivers), so local snapshots will not match what the CI produces, causing false failures on other machines.
+</Warning>
+
+### Preferred: GitHub Actions workflow
+
+Push your branch, then trigger the [Record screenshots](https://github.com/element-hq/element-x-android/actions/workflows/recordScreenshots.yml) GitHub Action. The workflow renders the screenshots in a consistent environment and commits the updated snapshots directly to your branch.
+
+The recommended workflow is:
+
+1. Create a branch and push your changes.
+2. Trigger the **Record screenshots** action if your changes affect any Composable preview.
+3. Open a pull request — the action's commit will already be on the branch.
+
+<Note>
+If you are not a member of the core team, ask a reviewer to trigger the recording action for you.
+</Note>
+
+### Local recording (do not commit)
+
+You can record snapshots locally for inspection, but do not commit the output:
+
+```bash
+./gradlew recordPaparazziDebug
+```
+
+The `recordPaparazziDebug` task automatically removes existing snapshots before recording via the `removeOldSnapshots` task. If old snapshots remain for any reason, remove them manually:
+
+```bash
+rm -rf ./tests/uitests/src/test/snapshots
+```
+
+## Verifying screenshots
+
+```bash
+./gradlew verifyPaparazziDebug
+```
+
+When verification fails, Paparazzi writes three images to `:tests:uitests/build/paparazzi/failures/`:
+
+- The **expected** screenshot (stored baseline).
+- The **actual** screenshot (current render).
+- A **delta** image highlighting pixel differences between the two.
+
+## Contributing
+
+Creating a new `@Preview`-annotated composable automatically registers a new screenshot test — no additional test wiring is needed.
+
+### Writing previews
+
+Follow the project preview conventions:
+
+- Annotate previews with `@PreviewsDayNight` to generate light and dark mode variants.
+- Provide states using a `PreviewParameterProvider` (e.g., `FooStateProvider`) so all meaningful states are covered.
+- Wrap the composable in `ElementPreview { ... }`.
+
+```kotlin
+@PreviewsDayNight
+@Composable
+internal fun PinIconPreview() = ElementPreview {
+    PinIcon()
+}
+```
+
+After adding a new preview:
+
+1. Record the screenshots using the GitHub Action (or locally for inspection).
+2. Commit the new snapshot files (they are tracked via Git LFS).
+
+<Tip>
+Run `./tools/git/validate_lfs.sh` before pushing to confirm that new snapshot files are being tracked by Git LFS and not stored as regular Git objects.
+</Tip>

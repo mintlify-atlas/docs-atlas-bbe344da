@@ -1,0 +1,152 @@
+---
+title: "Module structure"
+description: "Element X Android uses a multi-module Gradle project. Learn how features and libraries are organized."
+---
+
+Element X Android is a multi-module Gradle project. Splitting code into modules enforces dependency boundaries, speeds up incremental builds, and keeps feature code isolated.
+
+## The three-module pattern for features
+
+Every feature follows a strict three-module split:
+
+```
+features/
+└── roomdetails/
+    ├── api/    ← public interfaces & data classes
+    ├── impl/   ← Presenter, View, Node, State, Event
+    └── test/   ← Fake implementations for use in other modules' tests
+```
+
+| Module | Purpose |
+|---|---|
+| `api` | Defines the public contract: entry-point interfaces, shared data types, and navigation callbacks. Other modules depend only on this. |
+| `impl` | Contains the full implementation: `Presenter`, `View`, `Node`, `State`, `Event`. Internal — only the `app` module wires it in. |
+| `test` | Provides `Fake*` implementations of the `api` interfaces for use in unit tests across other modules. Never shipped in production. |
+
+<Note>
+Features must not depend on each other's `impl` modules. If feature A needs data from feature B, it imports `features/B/api` only.
+</Note>
+
+## Module dependency graph
+
+```mermaid
+flowchart TD
+    subgraph Application
+    app([:app])--implementation-->appnav([:appnav])
+    end
+    subgraph Features
+    featureapi([:features:*:api])
+    featureimpl([:features:*:impl])
+    end
+    subgraph Libraries
+        subgraph Matrix
+        matrixapi([:matrix:api])
+        matriximpl([:matrix:impl])
+        end
+    libraryarch([:libraries:architecture])
+    libraryapi([:libraries:*:api])
+    libraryimpl([:libraries:*:impl])
+    end
+    subgraph Matrix RustSdk
+    RustSdk([Rust Sdk])
+    end
+
+    app--implementation-->featureimpl
+    app--implementation-->libraryimpl
+    appnav--implementation-->featureapi
+    appnav--implementation-->libraryarch
+    featureimpl--api-->featureapi
+    featureimpl--implementation-->matrixapi
+    featureimpl--implementation-->libraryapi
+    featureimpl--implementation-->libraryarch
+    matriximpl--implementation-->matrixapi
+    matrixapi--api-->RustSdk
+    matriximpl--api-->RustSdk
+    featureapi--implementation-->libraryarch
+    libraryimpl--api-->libraryapi
+```
+
+<Tip>
+To generate the full, up-to-date dependency graph for the project, run:
+
+```bash
+./tools/docs/generateModuleGraph.sh
+```
+</Tip>
+
+## Dependency rules
+
+- `app` depends on all `feature:*:impl` and `library:*:impl` modules — it is the composition root.
+- `appnav` knows only `feature:*:api` modules and handles the navigation glue between features.
+- `feature:*:impl` depends on its own `feature:*:api`, on `libraries/matrix/api`, on other `library:*:api` modules, and on `libraries/architecture`.
+- `feature:*:api` depends only on `libraries/architecture` (for base types).
+- `libraries/matrix/impl` wraps the Rust SDK; `libraries/matrix/api` exposes a clean Kotlin interface.
+
+## Special modules
+
+| Module | Purpose |
+|---|---|
+| `:app` | Android `Application` entry point. Wires DI graph, registers all feature entry points, hosts `MainActivity` and `RootNode`. |
+| `:appnav` | Navigation glue — creates child Nodes and connects feature callbacks. |
+| `:appconfig` | Build-time configuration flags. |
+| `:annotations` | Custom annotations (e.g. `@ContributesNode`). |
+| `:codegen` | Kotlin Symbol Processing (KSP) processors that read those annotations. |
+
+## Feature modules
+
+<CardGroup cols={2}>
+  <Card title="messages" icon="message-square">
+    Room timeline, message composer, reactions, and threads.
+  </Card>
+  <Card title="roomdetails" icon="info">
+    Room info panel, member list, notification settings.
+  </Card>
+  <Card title="login / ftue" icon="log-in">
+    Login flows, OIDC, and first-time user experience.
+  </Card>
+  <Card title="home" icon="house">
+    Room list, spaces, and the main navigation hub.
+  </Card>
+  <Card title="verifysession" icon="shield-check">
+    Cross-signing and session verification flows.
+  </Card>
+  <Card title="securebackup" icon="lock">
+    Key backup setup and recovery.
+  </Card>
+  <Card title="call / roomcall" icon="phone">
+    Element Call integration.
+  </Card>
+  <Card title="preferences" icon="settings">
+    User and room settings screens.
+  </Card>
+</CardGroup>
+
+Other notable feature modules: `analytics`, `createroom`, `forward`, `invite`, `invitepeople`, `joinroom`, `leaveroom`, `location`, `lockscreen`, `logout`, `poll`, `rageshake`, `reportroom`, `rolesandpermissions`, `roomdirectory`, `share`, `startchat`, `userprofile`.
+
+## Library modules
+
+| Module | Purpose |
+|---|---|
+| `libraries/architecture` | Base `Presenter<State>` interface, `AsyncAction`, `AsyncData`, Appyx extensions. |
+| `libraries/matrix/api` | Kotlin wrappers for Rust SDK types: `MatrixClient`, `JoinedRoom`, `RoomInfo`, etc. |
+| `libraries/matrix/impl` | Implementation using the actual Rust SDK bindings. |
+| `libraries/designsystem` | Shared Compose components (avatars, buttons, lists, snackbars, etc.). |
+| `libraries/compound` | Compound Design System tokens: colors, typography, icons via `ElementTheme` and `CompoundIcons`. |
+| `libraries/core` | Pure Kotlin utilities (coroutine helpers, result extensions, etc.). |
+| `libraries/di` | DI scopes (`AppScope`, `SessionScope`, `RoomScope`). |
+| `libraries/eventformatter` | Formats Matrix events into human-readable strings for the timeline. |
+| `libraries/featureflag` | Runtime feature flag service. |
+| `libraries/push` / `libraries/pushproviders` | Push notification infrastructure (FCM + Unified Push). |
+| `libraries/rustsdk` | Hosts the local `matrix-rust-sdk.aar` when building the SDK from source. |
+| `libraries/session-storage` | Persists session credentials. |
+| `libraries/textcomposer` | Rich text message composer component. |
+| `libraries/voicerecorder` / `libraries/voiceplayer` | Voice message recording and playback. |
+
+<CardGroup cols={2}>
+  <Card title="Architecture overview" icon="layout-dashboard" href="/architecture/overview">
+    The big picture: single activity, Appyx, Molecule, and Rust SDK.
+  </Card>
+  <Card title="Presenter pattern" icon="presentation-screen" href="/architecture/presenter-pattern">
+    The five-file screen pattern in detail.
+  </Card>
+</CardGroup>

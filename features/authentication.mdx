@@ -1,0 +1,113 @@
+---
+title: "Authentication"
+description: "Sign in to Element X Android with password login or OpenID Connect (OIDC)."
+---
+
+Element X Android supports two authentication flows: classic Matrix password login and the newer OpenID Connect (OIDC) standard. The method available to you depends on your homeserver's configuration.
+
+## Homeserver discovery
+
+When you enter your Matrix ID (for example `@alice:example.com`) or your homeserver URL on the sign-in screen, the app fetches the homeserver's `.well-known/matrix/client` file to discover the correct server address and authentication capabilities automatically.
+
+If your homeserver supports OIDC, the app starts the OIDC login flow. Otherwise it falls back to classic password login.
+
+## Classic password login
+
+<Steps>
+  <Step title="Enter your homeserver">
+    On the sign-in screen, type your Matrix ID or your homeserver URL (for example `https://matrix.example.com`).
+  </Step>
+  <Step title="Enter your credentials">
+    Type your username and password. The app sends these securely to your homeserver.
+  </Step>
+  <Step title="Complete sign-in">
+    If your homeserver requires multi-factor authentication or email verification, follow the on-screen prompts to complete sign-in.
+  </Step>
+</Steps>
+
+## OpenID Connect (OIDC) login
+
+OIDC is a modern, delegated authentication standard. Instead of sending your password directly to the Matrix homeserver, you sign in through a dedicated identity provider. This approach:
+
+- Keeps your credentials with the identity provider rather than the Matrix client.
+- Enables features such as single sign-on (SSO), hardware security keys, and multi-factor authentication controlled by the identity provider.
+- Allows fine-grained device and session management through the identity provider's UI.
+
+<Steps>
+  <Step title="Enter your homeserver">
+    Type your Matrix ID or homeserver URL. The app detects OIDC support via `.well-known` discovery.
+  </Step>
+  <Step title="Redirect to the identity provider">
+    The app opens the identity provider's sign-in page in a secure in-app browser. The redirect URI used by Element X Android is `io.element.android:/`.
+  </Step>
+  <Step title="Sign in with your identity provider">
+    Complete authentication using the method your identity provider supports (password, SSO, passkey, etc.) and grant consent to the Element client.
+  </Step>
+  <Step title="Return to the app">
+    After successful authentication, the identity provider redirects back to the app and the session is established.
+  </Step>
+</Steps>
+
+<Note>
+The OIDC redirect URI registered for Element X Android is `io.element.android:/`. If you are building a custom client or configuring a homeserver, ensure this URI is allowed in your identity provider's client configuration.
+</Note>
+
+## Session management
+
+After signing in, each device you use creates a separate **session**. You can view and manage all active sessions in **Settings → Security → Sessions** (or through your identity provider's portal for OIDC accounts).
+
+From the sessions screen you can:
+
+- See all devices currently logged in.
+- Verify or mark sessions as inactive.
+- Sign out individual sessions remotely.
+
+### Multiple accounts
+
+Element X Android supports signing in to multiple accounts simultaneously. Switch between accounts from the account switcher in the app's navigation area.
+
+## Cross-signing and session verification
+
+When you sign in on a new device, cross-signing lets your other devices vouch for the new one. This establishes a chain of trust without requiring each device to verify every other device independently.
+
+<Steps>
+  <Step title="Sign in on a new device">
+    Complete the login flow on the new device.
+  </Step>
+  <Step title="Verify from an existing session">
+    On a device you already trust, a verification request appears. Follow the emoji or QR code comparison to confirm that both devices are controlled by you.
+  </Step>
+  <Step title="Trust is established">
+    Once verified, the new device can decrypt messages from before it joined, and other room members see it as a verified device.
+  </Step>
+</Steps>
+
+If you have no other active session to verify from, you can restore trust by entering your **Security Key** or **Security Phrase** (see secure backup below).
+
+## Secure backup
+
+Element X Android can back up your encryption keys to the homeserver in encrypted form. This allows you to recover access to your message history if you lose all your devices.
+
+<Steps>
+  <Step title="Set up secure backup">
+    Go to **Settings → Security → Secure backup** and follow the prompts to generate a Security Key or Security Phrase.
+  </Step>
+  <Step title="Save your key">
+    Store the Security Key in a safe place outside of the app (for example, a password manager). This key is the only way to recover your encrypted messages if all sessions are lost.
+  </Step>
+  <Step title="Restore on a new device">
+    After signing in on a new device, enter your Security Key or Phrase to import your encryption keys and regain access to your full message history.
+  </Step>
+</Steps>
+
+<Warning>
+If you lose your Security Key and all your existing sessions, your encrypted message history cannot be recovered. There is no server-side recovery option.
+</Warning>
+
+## Account deactivation
+
+To permanently close your Matrix account, go to **Settings → Account → Deactivate account**. This action is irreversible: your account is removed from the homeserver, and you will be unable to re-register the same Matrix ID.
+
+<Warning>
+Account deactivation does not delete messages you have already sent. Your display name in existing timelines will be replaced, but the message content remains visible to other participants.
+</Warning>

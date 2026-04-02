@@ -1,0 +1,94 @@
+---
+title: "Strings and translations"
+description: "How to add new UI strings and contribute translations for Element X Android."
+---
+
+Strings for Element X Android are managed via [Localazy](https://localazy.com/p/element) and shared with [Element X iOS](https://github.com/element-hq/element-x-ios). This means the English source strings and all translations live in one place for both platforms.
+
+---
+
+## Adding new strings
+
+Only the core team can add or modify English strings in Localazy directly.
+
+**If you are an external contributor:**
+
+<Steps>
+  <Step title="Create a temporary resource file">
+    Add a new Android resource file to the project — for example `temporary.xml` — and define your strings there.
+
+    ```xml
+    <resources>
+        <string name="screen_room_details_share_room_title">Share room</string>
+    </resources>
+    ```
+  </Step>
+  <Step title="Note it in the PR description">
+    Tell the reviewer that strings in `temporary.xml` need to be imported into Localazy. The reviewer (core team) will do this for you.
+  </Step>
+  <Step title="Download the generated strings">
+    Once the reviewer has imported the strings into Localazy, follow the [download instructions](https://github.com/element-hq/element-x-android/blob/develop/tools/localazy/README.md#download-translations) to pull the generated `localazy.xml` file onto your branch.
+  </Step>
+  <Step title="Remove the temporary file">
+    Delete `temporary.xml` from the branch before merging. The canonical strings now live in the auto-generated `localazy.xml`.
+  </Step>
+</Steps>
+
+<Warning>
+Never edit `localazy.xml` directly. It is auto-generated and will be overwritten on the next sync. Any manual changes will be lost.
+</Warning>
+
+---
+
+## Contributing translations
+
+To fix a translation or add a new language, go to [https://localazy.com/p/element](https://localazy.com/p/element).
+
+- **English string issues**: Open a GitHub issue on the Element X Android or iOS repository. Only the core team modifies English strings.
+- **Other language issues or missing translations**: Edit directly in Localazy.
+- **New languages**: Add them in Localazy. The core team decides when a language is sufficiently translated to be included in the app.
+
+Localazy syncs occur every **Monday**. Screenshots in the Element X Android Gallery are regenerated every **Tuesday**.
+
+---
+
+## Key naming rules
+
+Follow these naming conventions for all string keys:
+
+| Prefix | Use case | Example |
+| :--- | :--- | :--- |
+| `action_` | Cross-screen verbs | `action_copy`, `action_delete` |
+| `common_` | Common nouns and shared labels | `common_error`, `common_cancel` |
+| `a11y_` | Accessibility-only strings | `a11y_send_button` |
+| `screen_<name>_<key>` | Screen-specific strings | `screen_onboarding_welcome_title` |
+| `error_` | Error messages | `error_unknown`, `error_network` |
+
+For platform-specific strings, append `_ios` or `_android` as a suffix:
+
+```xml
+<string name="screen_room_attachment_source_camera_android">Take photo</string>
+```
+
+### Placeholders
+
+Use numbered positional placeholders so translations can reorder arguments:
+
+```xml
+<string name="screen_room_member_count">%1$d members in %2$s</string>
+```
+
+- `%1$s` — first string argument
+- `%2$d` — second integer argument
+
+---
+
+## Checking translations in the gallery
+
+Once strings are imported into Localazy and screenshots have been regenerated, you can verify them screen by screen in the **Element X Android Gallery**:
+
+[https://element-hq.github.io/element-x-android/](https://element-hq.github.io/element-x-android/)
+
+<Note>
+Localazy syncs every Monday and gallery screenshots are regenerated every Tuesday. Allow up to two days after a string is imported before it appears in the gallery.
+</Note>

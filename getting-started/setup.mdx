@@ -1,0 +1,147 @@
+---
+title: "Environment setup"
+description: "Install and configure Android Studio, the Android SDK, and all prerequisites to develop Element X Android."
+---
+
+<Info>
+  **Prerequisites**: Git and a working JDK are required. Android Studio installs and manages the Android SDK and NDK for you.
+</Info>
+
+## Required tools
+
+| Tool | Version |
+|------|---------|
+| Android Studio | Latest stable recommended |
+| Kotlin | 2.3.20 |
+| Android Gradle Plugin | 8.13.2 |
+| Android minimum SDK | 24 (Android 7.0) |
+
+## Install Android Studio
+
+Download and install [Android Studio](https://developer.android.com/studio) for your platform. Android Studio bundles the Android SDK and a compatible JDK, so no separate installation is needed for those components.
+
+## Configure Android Studio
+
+<Steps>
+  <Step title="Set hard wrap to 160 characters">
+    Open **Settings / Editor / Code Style** and set **Hard wrap at** to `160`. This matches the project's formatting rules.
+  </Step>
+
+  <Step title="Apply project code style">
+    The project ships its code style configuration under `.idea/codeStyles/`. Android Studio picks this up automatically when you open the project. Confirm that **Settings / Editor / Code Style / Scheme** is set to **Project**.
+  </Step>
+
+  <Step title="Open the project">
+    Clone the repository and open the root directory directly in Android Studio. The project should compile without any additional configuration.
+
+    ```bash
+    git clone https://github.com/element-hq/element-x-android.git
+    ```
+
+    <Tip>Select the `app` run configuration when you build or run — the project also contains standalone sample apps that are not the main application.</Tip>
+  </Step>
+</Steps>
+
+## Install Git LFS
+
+Screenshot tests store reference images using [Git LFS](https://git-lfs.github.com/). You must have Git LFS installed and initialized before cloning, or the image files will be missing.
+
+```bash
+git lfs install
+```
+
+If you already cloned the repo without Git LFS, pull the LFS objects manually:
+
+```bash
+git lfs pull
+```
+
+<Warning>
+  Running screenshot tests without Git LFS will cause them to fail because the reference images will not be present on disk.
+</Warning>
+
+## Install the Android NDK
+
+The NDK is required to build the Rust SDK locally. Install it from within Android Studio:
+
+<Steps>
+  <Step title="Open SDK Manager">
+    Go to **Tools > SDK Manager**.
+  </Step>
+
+  <Step title="Select NDK">
+    Click the **SDK Tools** tab, check **NDK (Side by side)**, and click **OK**.
+  </Step>
+
+  <Step title="Finish installation">
+    Wait for the installation to complete, then click **Finish**.
+  </Step>
+</Steps>
+
+<Note>
+  If you only plan to use the pre-built Rust SDK published on Maven, you do not need the NDK. It is only required when building the SDK from source.
+</Note>
+
+## Set up the Rust toolchain (optional)
+
+You only need this if you want to build the Rust SDK locally and test your changes before they are released to Maven.
+
+<Steps>
+  <Step title="Install Rust">
+    Follow the instructions at [rustup.rs](https://rustup.rs/) to install `rustup` and `cargo`.
+  </Step>
+
+  <Step title="Add Android targets">
+    ```bash
+    rustup target add aarch64-linux-android x86_64-linux-android
+    ```
+  </Step>
+
+  <Step title="Install cargo-ndk">
+    ```bash
+    cargo install cargo-ndk
+    ```
+  </Step>
+
+  <Step title="Set ANDROID_HOME (if needed)">
+    If your Android SDK is not in the default location, export the path:
+
+    ```bash
+    export ANDROID_HOME=$HOME/android/sdk
+    ```
+
+    You may also need to set `ANDROID_NDK_HOME`:
+
+    ```bash
+    export ANDROID_NDK_HOME=$HOME/android/sdk/ndk
+    ```
+  </Step>
+</Steps>
+
+<Note>
+  For details on building the Rust SDK and switching between the local and published versions, see [Building the app](/getting-started/build).
+</Note>
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Unsupported class file major version">
+    This error usually means the JVM version is wrong. Set `JAVA_HOME` to a compatible JDK and, in Android Studio, go to **File > Settings > Build, Execution, Deployment > Build Tools > Gradle** and update **Gradle JDK**.
+  </Accordion>
+
+  <Accordion title="cargo-ndk error: called Option::unwrap() on a None value">
+    Your `cargo-ndk` version is too old. Reinstall it to get the latest version:
+
+    ```bash
+    cargo install cargo-ndk
+    ```
+  </Accordion>
+
+  <Accordion title="Gradle cache issues causing compilation errors">
+    Occasionally the Gradle build cache causes unexpected compilation failures. Add `--no-build-cache` to clear it:
+
+    ```bash
+    ./gradlew assembleDebug --no-build-cache
+    ```
+  </Accordion>
+</AccordionGroup>

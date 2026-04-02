@@ -1,0 +1,80 @@
+---
+title: "Analytics and error reporting"
+description: "How Element X Android collects crash reports and analytics, and how to configure Sentry."
+---
+
+Element X Android uses opt-in analytics and crash reporting to help identify bugs and improve the app. No data is collected without your explicit consent.
+
+## Privacy
+
+Analytics and crash reporting are **opt-in**. During onboarding, the app asks whether you want to share crash reports and usage data. You can change this choice at any time in **Settings → Security & Privacy → Analytics**.
+
+## Sentry
+
+Element X Android integrates [Sentry](https://sentry.io) for crash reporting and performance analytics. Sentry captures unhandled exceptions and sends a report to the configured Sentry project, helping the development team diagnose issues.
+
+### Providing a Sentry DSN
+
+Sentry requires a **DSN (Data Source Name)** to know where to send reports. There are two ways to provide the DSN:
+
+<Tabs>
+  <Tab title="local.properties">
+    Add the DSN to your `local.properties` file in the project root:
+
+    ```properties
+    services.analyticsproviders.sentry.dsn=https://your-sentry-dsn/project-id
+    ```
+  </Tab>
+  <Tab title="Environment variable">
+    Set the `ELEMENT_ANDROID_SENTRY_DSN` environment variable before building:
+
+    ```bash
+    export ELEMENT_ANDROID_SENTRY_DSN=https://your-sentry-dsn/project-id
+    ```
+
+    This is useful in CI/CD pipelines where `local.properties` is not present.
+  </Tab>
+</Tabs>
+
+<Note>
+If no DSN is configured, Sentry is disabled and no crash data is sent, regardless of the user's analytics consent setting.
+</Note>
+
+### What Sentry collects
+
+When a crash or error occurs and the user has opted in to analytics, Sentry captures:
+
+- The exception type, message, and stack trace.
+- The app version, Android version, and device model.
+- Contextual breadcrumbs leading up to the crash (navigation events, network requests).
+
+Sentry does **not** capture message content, room names, user IDs, or any other personally identifiable Matrix data.
+
+## Opting out
+
+Users can withdraw consent at any time:
+
+<Steps>
+  <Step title="Open settings">
+    Navigate to **Settings → Security & Privacy → Analytics**.
+  </Step>
+  <Step title="Disable analytics">
+    Toggle off **Share analytics data** and/or **Share crash reports**.
+  </Step>
+</Steps>
+
+Once opted out, no further data is sent to Sentry. Any locally queued events are discarded.
+
+## Rageshake (bug reports)
+
+In addition to automatic crash reporting, Element X Android includes a **rageshake** feature that lets you manually submit a bug report by shaking your device. A bug report can include:
+
+- A screenshot of the current app state.
+- Application logs from up to 15 recent app launches.
+- System logcat output.
+
+Bug reports are sent to an Element-internal server and a GitHub issue is created in a private repository. Rageshake reports are separate from Sentry and do not require the analytics opt-in to be enabled.
+
+<Tip>
+Rageshake is especially useful for capturing logs from release builds where logcat output is not otherwise accessible.
+</Tip>

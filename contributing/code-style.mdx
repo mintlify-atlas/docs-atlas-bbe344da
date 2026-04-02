@@ -1,0 +1,165 @@
+---
+title: "Code style"
+description: "Kotlin conventions, logging rules, and code quality checks for Element X Android."
+---
+
+## Language
+
+This project is **full Kotlin**. Do not write Java classes.
+
+## Android Studio settings
+
+Set **Hard wrap at** to **160 characters** in Android Studio:
+
+> `Settings → Editor → Code Style → Hard wrap at`
+
+Also ensure you are using the project's formatting rules stored in `.idea/codeStyles/`, and format files before committing.
+
+---
+
+## Logging
+
+<Warning>
+Never use `android.util.Log`. Use **Timber** exclusively.
+</Warning>
+
+```kotlin
+// Correct
+Timber.d("Syncing room %s", roomId)
+
+// Wrong — do not use
+Log.d("TAG", "Syncing room $roomId")
+```
+
+### PII rules
+
+| Safe to log | Never log |
+| :--- | :--- |
+| User IDs, Room IDs, Event IDs | Message bodies |
+| Timestamps, counts | Passwords or access tokens |
+| Feature flags | Encryption keys |
+
+---
+
+## Dependency injection (Metro)
+
+The project uses [Metro](https://zacsweers.github.io/metro/) for dependency injection.
+
+```kotlin
+// Standard constructor injection
+class FooPresenter @Inject constructor(
+    private val repository: FooRepository,
+) : Presenter<FooState> { ... }
+
+// Runtime arguments (e.g. a room ID passed at navigation time)
+class RoomPresenter @AssistedInject constructor(
+    @Assisted private val roomId: RoomId,
+    private val client: MatrixClient,
+) {
+    @AssistedFactory
+    interface Factory {
+        fun create(roomId: RoomId): RoomPresenter
+    }
+}
+
+// Binding a service implementation to its interface
+@ContributesBinding(AppScope::class)
+class DefaultFooService @Inject constructor(...) : FooService
+
+// Registering an Appyx Node in a scope
+@ContributesNode(RoomScope::class)
+class FooNode @AssistedInject constructor(...) : Node(...)
+```
+
+---
+
+## Jetpack Compose previews
+
+Every new or modified `@Composable` must have a preview function:
+
+```kotlin
+@PreviewsDayNight
+@Composable
+internal fun FooViewPreview() = ElementPreview {
+    FooView(
+        state = aFooState(),
+    )
+}
+```
+
+- Use `@PreviewsDayNight` (covers light + dark).
+- Use a `FooStateProvider : PreviewParameterProvider` to cover multiple states.
+- Wrap in `ElementPreview { ... }`.
+
+After adding previews, the screenshot baselines need to be recorded. The **Record screenshots** GitHub Action can be triggered by a core team member if you don't have access.
+
+---
+
+## Code quality checks
+
+Run the all-in-one script before pushing:
+
+```bash
+./tools/quality/check.sh
+```
+
+Individual tools can also be run separately:
+
+<CodeGroup>
+
+```bash ktlint
+# Auto-fix formatting issues
+./gradlew ktlintFormat
+
+# Check only (CI uses this)
+./gradlew ktlintCheck --continue
+```
+
+```bash detekt
+./gradlew detekt
+```
+
+```bash lint
+./gradlew lint
+```
+
+```bash checkDocs
+# Verify markdown TOCs are up to date
+./gradlew checkDocs
+
+# Regenerate TOCs (then commit the result)
+./gradlew generateDocsToc
+```
+
+```bash tests
+./gradlew test
+```
+
+</CodeGroup>
+
+### konsist
+
+[konsist](https://github.com/LemonAppDev/konsist) runs as part of the unit test suite and enforces architecture and naming rules. It is automatically run by `./gradlew test`.
+
+---
+
+## Accessibility
+
+- Add `android:contentDescription` to interactive and informational views.
+- Set `android:importantForAccessibility` where appropriate.
+- Use the `a11y_` prefix for resource IDs dedicated to accessibility strings.
+- Test with TalkBack (or another screen reader) to verify the experience.
+
+---
+
+## Build tasks reference
+
+| Task | Command |
+| :--- | :--- |
+| Debug build | `./gradlew assembleDebug` |
+| Unit tests | `./gradlew test` |
+| Lint | `./gradlew lint` |
+| Format | `./gradlew ktlintFormat` |
+| Detekt | `./gradlew detekt` |
+| Update docs TOC | `./gradlew generateDocsToc` |
+| Full quality check | `./tools/quality/check.sh` |

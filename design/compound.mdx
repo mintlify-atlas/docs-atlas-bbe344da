@@ -1,0 +1,137 @@
+---
+title: "Compound design system"
+description: "Using Element's Compound design system tokens, colors, typography, and icons in Element X Android."
+---
+
+Compound is Element's shared design system, used across Element X Android and iOS. It provides a consistent set of design tokens — colors, typography, and icons — that all UI should be built on top of.
+
+Full documentation is available at [compound.element.io](https://compound.element.io).
+
+<Note>
+  Always prefer Compound components and tokens from the `libraries/compound/` module over custom implementations. Reach for a Compound component first; only build something custom when Compound doesn't cover the use case.
+</Note>
+
+## Module
+
+The `libraries/compound` module exposes Compose-ready tokens and components. Add it as a dependency in any feature module that renders UI.
+
+## Colors
+
+Access semantic color tokens through `ElementTheme.colors`. These automatically adapt to the active light or dark theme — never use hardcoded color values.
+
+```kotlin
+import io.element.android.libraries.designsystem.theme.ElementTheme
+
+Text(
+    text = "Hello",
+    color = ElementTheme.colors.textPrimary,
+)
+
+Box(
+    modifier = Modifier.background(ElementTheme.colors.bgCanvasDefault)
+)
+```
+
+Common color tokens:
+
+| Token | Usage |
+|---|---|
+| `ElementTheme.colors.textPrimary` | Primary body text |
+| `ElementTheme.colors.textSecondary` | Secondary / muted text |
+| `ElementTheme.colors.bgCanvasDefault` | Page / screen background |
+| `ElementTheme.colors.bgSubtleSecondary` | Subtle surface backgrounds |
+
+A full color palette reference is available at [compound.element.io — color palettes](https://compound.element.io/?path=/docs/tokens-color-palettes--docs).
+
+## Typography
+
+Text styles are exposed through `ElementTheme.typography`. Use these instead of defining custom `TextStyle` values.
+
+```kotlin
+import io.element.android.libraries.designsystem.theme.ElementTheme
+
+Text(
+    text = "Body text",
+    style = ElementTheme.typography.fontBodyMdRegular,
+)
+
+Text(
+    text = "Heading",
+    style = ElementTheme.typography.fontHeadingMdBold,
+)
+```
+
+Typography tokens follow the pattern `font{Category}{Size}{Weight}`, e.g. `fontBodySmMedium`, `fontHeadingLgBold`.
+
+## Icons
+
+All Compound icons are auto-generated from the [compound-design-tokens](https://github.com/element-hq/compound-design-tokens/tree/main/assets/android) repository. Access them via the `CompoundIcons` object using the pattern `CompoundIcons.IconName()`.
+
+```kotlin
+import io.element.android.compound.icons.CompoundIcons
+
+// Solid (filled) variant
+Icon(
+    imageVector = CompoundIcons.UserProfileSolid(),
+    contentDescription = stringResource(R.string.a11y_user_profile),
+)
+
+// Outline variant
+Icon(
+    imageVector = CompoundIcons.ChatOutline(),
+    contentDescription = stringResource(R.string.a11y_chat),
+)
+```
+
+<Tip>
+  Browse all available icons at [compound.element.io — icons](https://compound.element.io/?path=/docs/tokens-icons--docs). If an icon you need is missing, follow the [icon contribution guidelines](https://www.figma.com/file/gkNXqPoiJhEv2wt0EJpew4/Compound-Icons?type=design&node-id=178-3119).
+</Tip>
+
+## Previews
+
+Every Composable must have previews covering all main states. Follow the standard preview pattern so that screenshot tests are generated automatically.
+
+```kotlin
+import io.element.android.libraries.designsystem.preview.ElementPreview
+import io.element.android.libraries.designsystem.preview.PreviewsDayNight
+
+@PreviewsDayNight
+@Composable
+internal fun RoomListItemPreview(
+    @PreviewParameter(RoomListItemStateProvider::class) state: RoomListItemState,
+) = ElementPreview {
+    RoomListItem(state = state)
+}
+```
+
+| Requirement | Detail |
+|---|---|
+| Annotation | `@PreviewsDayNight` — renders both light and dark variants |
+| Wrapper | `ElementPreview { ... }` — applies the correct theme |
+| State provider | `PreviewParameterProvider` subclass (e.g. `FooStateProvider`) |
+| Coverage | All main states of the Composable |
+
+<CodeGroup>
+
+```kotlin state provider
+class RoomListItemStateProvider : PreviewParameterProvider<RoomListItemState> {
+    override val values: Sequence<RoomListItemState>
+        get() = sequenceOf(
+            aRoomListItemState(),
+            aRoomListItemState(isUnread = true),
+            aRoomListItemState(isDirect = true),
+        )
+}
+```
+
+```kotlin preview usage
+@PreviewsDayNight
+@Composable
+internal fun RoomListItemPreview(
+    @PreviewParameter(RoomListItemStateProvider::class) state: RoomListItemState,
+) = ElementPreview {
+    RoomListItem(state = state)
+}
+```
+
+</CodeGroup>

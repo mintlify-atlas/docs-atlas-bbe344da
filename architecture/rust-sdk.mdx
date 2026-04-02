@@ -1,0 +1,181 @@
+---
+title: "Matrix Rust SDK integration"
+description: "How Element X Android integrates the Matrix Rust SDK via Kotlin FFI bindings."
+---
+
+Element X Android does not implement the Matrix protocol itself. All sync, encryption, key management, and local storage is handled by the [Matrix Rust SDK](https://github.com/matrix-org/matrix-rust-sdk) — a shared library written in Rust that also powers Element X iOS.
+
+## Why Rust?
+
+- **Shared logic**: One implementation of Matrix sync and cryptography, verified across Android and iOS.
+- **Performance**: Rust's zero-cost abstractions handle high-throughput sync events efficiently.
+- **Correctness**: End-to-end encryption, key backup, and cross-signing are notoriously hard to get right. A single audited Rust implementation reduces the risk of platform-specific bugs.
+- **Memory safety**: No garbage collection pauses; no null pointer bugs from C/C++ FFI.
+
+## How UniFFI generates Kotlin bindings
+
+The Rust SDK uses [UniFFI](https://github.com/mozilla/uniffi-rs) — Mozilla's framework for generating multi-language FFI bindings from Rust interfaces.
+
+```mermaid
+flowchart LR
+    Rust["matrix-rust-sdk\n(Rust source)"]
+    UniFFI["UniFFI\n(code generator)"]
+    KotlinBindings["Kotlin classes &\ninterfaces (.kt)"]
+    NativeLibs[".so native libs\n(aarch64, x86_64)"]
+    AAR["matrix-rust-sdk.aar"]
+    App["Element X Android"]
+
+    Rust --> UniFFI
+    UniFFI --> KotlinBindings
+    Rust --> NativeLibs
+    KotlinBindings --> AAR
+    NativeLibs --> AAR
+    AAR --> App
+```
+
+UniFFI reads the Rust interface definitions and emits:
+- Kotlin classes and interfaces that mirror the Rust types.
+- JNI glue code that bridges Kotlin calls to the compiled `.so` native libraries.
+
+## Using the published Maven artifact
+
+In normal development you use the pre-built release from Maven. It is declared as a dependency in `libraries/matrix/impl`:
+
+```groovy
+implementation("org.matrix.rustcomponents:sdk-android:latest-version")
+```
+
+Releases are published at [github.com/matrix-org/matrix-rust-components-kotlin](https://github.com/matrix-org/matrix-rust-components-kotlin/releases).
+
+## The wrapper pattern
+
+Raw SDK types are never exposed beyond `libraries/matrix`. The `api` module defines clean Kotlin interfaces; the `impl` module translates SDK types into those interfaces.
+
+```mermaid
+flowchart LR
+    UI["features/* (UI layer)"]
+    MatrixAPI["libraries/matrix/api\nMatrixClient, JoinedRoom,\nRoomInfo, MatrixUser…"]
+    MatrixImpl["libraries/matrix/impl\nRustMatrixClient,\nRustJoinedRoom…"]
+    SDK["matrix-rust-sdk\n(UniFFI bindings)"]
+
+    UI --> MatrixAPI
+    MatrixAPI <-.implements.- MatrixImpl
+    MatrixImpl --> SDK
+```
+
+**Example mapping:**
+
+| Rust SDK type | Kotlin `api` module type |
+|---|---|
+| `Room` | `JoinedRoom` / `RoomInfo` |
+| `Client` | `MatrixClient` |
+| `UserId` | `UserId` (Kotlin value class) |
+| `SlidingSyncRoom` | — (hidden behind `JoinedRoom`) |
+
+<Warning>
+Never import `MatrixRustSDK.*` types in feature modules or in `libraries/matrix/api`. If a feature needs data from the SDK, it must go through the `api` wrapper types.
+</Warning>
+
+## Naming conventions
+
+Follow Kotlin naming conventions when wrapping SDK types. The Rust SDK uses Rust/C idioms that must be adjusted:
+
+| Rust/SDK convention | Kotlin convention |
+|---|---|
+| `userID` | `userId` |
+| `roomID` | `roomId` |
+| `eventID` | `eventId` |
+
+## Building the SDK locally
+
+You only need to build the SDK locally if you are modifying the Rust SDK itself or testing an unreleased change. Otherwise, use the Maven release.
+
+<Steps>
+  <Step title="Install the Android NDK">
+    In Android Studio: **Tools → SDK Manager → SDK Tools tab → NDK (Side by side) → OK**.
+  </Step>
+  <Step title="Install cargo-ndk">
+    ```bash
+    cargo install cargo-ndk
+    ```
+  </Step>
+  <Step title="Add Android Rust targets">
+    ```bash
+    rustup target add aarch64-linux-android x86_64-linux-android
+    ```
+  </Step>
+  <Step title="Set ANDROID_HOME if needed">
+    ```bash
+    export ANDROID_HOME=$HOME/android/sdk
+    ```
+  </Step>
+  <Step title="Run the build script">
+    From the Element X Android repository root:
+    ```bash
+    ./tools/sdk/build-rust-sdk
+    ```
+    The script prompts for the path to your local `matrix-rust-sdk` checkout, builds it, and produces an `.aar` file at:
+    ```
+    libraries/rustsdk/matrix-rust-sdk.aar
+    ```
+    The Android build picks this up automatically — no Gradle changes required.
+  </Step>
+</Steps>
+
+### Switching back to the Maven release
+
+Delete the local AAR to revert to the published version:
+
+```bash
+rm libraries/rustsdk/matrix-rust-sdk.aar
+```
+
+### Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="ANDROID_NDK_HOME not found">
+    Export the NDK path explicitly:
+    ```bash
+    export ANDROID_NDK_HOME=~/Library/Android/sdk/ndk
+    ```
+  </Accordion>
+  <Accordion title="cargo-ndk Option::unwrap() panic">
+    Your `cargo-ndk` version is too old. Update it:
+    ```bash
+    cargo install cargo-ndk
+    ```
+  </Accordion>
+  <Accordion title="Unsupported class file major version &lt;n&gt;">
+    A JVM version mismatch. Set `JAVA_HOME` to match the JDK required by the build, and in Android Studio update **File → Settings → Build, Execution, Deployment → Build Tools → Gradle → Gradle JDK**.
+  </Accordion>
+</AccordionGroup>
+
+## rustls and the platform verifier
+
+The Rust SDK uses [rustls](https://github.com/rustls/rustls) for TLS instead of the system's JSSE stack. This requires `rustls-platform-verifier` — a library that delegates TLS certificate verification to Android's `TrustManager`.
+
+Managing this dependency manually is complex. Instead, the project includes a script that downloads, unpacks, and places the correct AAR version into `libraries/matrix/impl`:
+
+```bash
+./tools/sdk/update-rustls
+```
+
+Run this script whenever the `rustls` version in the Rust SDK changes. The SDK team will notify you when an update is needed.
+
+## When to build locally vs use Maven
+
+| Scenario | Recommendation |
+|---|---|
+| Normal feature development | Use the Maven release. No action needed. |
+| Testing an unreleased SDK fix | Build locally with `./tools/sdk/build-rust-sdk`. |
+| Modifying the Rust SDK itself | Build locally and iterate with the local AAR. |
+| Updating `rustls` | Run `./tools/sdk/update-rustls` after the SDK update. |
+
+<CardGroup cols={2}>
+  <Card title="Architecture overview" icon="layout-dashboard" href="/architecture/overview">
+    How the three layers (SDK, libraries, features) fit together.
+  </Card>
+  <Card title="Module structure" icon="boxes" href="/architecture/modules">
+    Where `libraries/matrix/api` and `libraries/matrix/impl` live in the module graph.
+  </Card>
+</CardGroup>

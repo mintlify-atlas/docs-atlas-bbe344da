@@ -1,0 +1,68 @@
+---
+title: "Element X Android"
+description: "The next-generation Matrix messenger for Android, built with the Matrix Rust SDK and Jetpack Compose."
+---
+
+Element X Android is a complete rewrite of the Element Android Matrix client, delivering a faster, more reliable, and fully end-to-end encrypted messaging experience. It is built on the [Matrix Rust SDK](https://github.com/matrix-org/matrix-rust-sdk) via Kotlin FFI bindings and uses Jetpack Compose for its UI layer.
+
+<CardGroup cols={2}>
+  <Card title="Set up your environment" icon="wrench" href="/getting-started/setup">
+    Install Android Studio, configure your SDK, and get ready to build
+  </Card>
+  <Card title="Build the app" icon="hammer" href="/getting-started/build">
+    Compile Element X Android and run it on a device or emulator
+  </Card>
+  <Card title="Architecture overview" icon="sitemap" href="/architecture/overview">
+    Understand the Presenter/View/State pattern and Appyx navigation
+  </Card>
+  <Card title="Contributing guide" icon="code-pull-request" href="/contributing/overview">
+    Learn how to contribute code, strings, and features to the project
+  </Card>
+</CardGroup>
+
+## What is Element X Android?
+
+Element X Android is the official Android client for the [Matrix](https://matrix.org/) open protocol. It replaces [Element Classic](https://github.com/element-hq/element-android) with a ground-up rewrite that prioritises:
+
+- **Performance** — Sync and message rendering powered by a Rust-native SDK
+- **Security** — End-to-end encryption handled entirely within the Rust SDK, including key management and cross-signing
+- **Modern UI** — Fully Jetpack Compose UI with the [Compound](https://compound.element.io) design system
+- **Cross-platform consistency** — Shared SDK logic with [Element X iOS](https://github.com/element-hq/element-x-ios)
+
+<Note>
+  Element X Android requires Android 7.0 (API 24) or higher. The Enterprise variant requires Android 13 (API 33) or higher.
+</Note>
+
+## Key capabilities
+
+<CardGroup cols={2}>
+  <Card title="Encrypted messaging" icon="lock" href="/features/messaging">
+    Send and receive end-to-end encrypted messages, media, and voice notes
+  </Card>
+  <Card title="Push notifications" icon="bell" href="/features/notifications">
+    Real-time notifications via FCM or UnifiedPush (F-Droid)
+  </Card>
+  <Card title="OIDC authentication" icon="key" href="/features/authentication">
+    Modern login with OpenID Connect alongside the classic Matrix password flow
+  </Card>
+  <Card title="Element Call" icon="phone" href="/features/messaging">
+    In-room voice and video calls powered by Element Call
+  </Card>
+  <Card title="Deep links" icon="link" href="/features/deep-links">
+    Navigate directly to rooms, users, and events via universal links
+  </Card>
+  <Card title="Screenshot testing" icon="camera" href="/testing/screenshot-tests">
+    Pixel-perfect UI regression testing with Paparazzi
+  </Card>
+</CardGroup>
+
+## Get the app
+
+<CardGroup cols={2}>
+  <Card title="Google Play" icon="google-play" href="https://play.google.com/store/apps/details?id=io.element.android.x">
+    Download the stable release from Google Play
+  </Card>
+  <Card title="F-Droid" icon="mobile" href="https://f-droid.org/packages/io.element.android.x">
+    Install the open-source build from F-Droid
+  </Card>
+</CardGroup>

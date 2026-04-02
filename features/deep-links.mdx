@@ -1,0 +1,101 @@
+---
+title: "Deep links"
+description: "Navigate directly to rooms, users, and events in Element X Android using universal links."
+---
+
+Element X Android supports universal links (also called deep links or app links) that open specific screens directly from a URL. When you tap a supported link on Android, the system routes it to Element X Android instead of a browser.
+
+## Asset links
+
+Android verifies app links using a Digital Asset Links file. The asset links file for Element X Android is published at:
+
+```
+https://element.io/.well-known/assetlinks.json
+```
+
+This file associates the `*.element.io` domain with the Element X Android app package, enabling verified app links on Android 12 and higher.
+
+## Supported link formats
+
+All supported links work with the following domains:
+
+- `app.element.io`
+- `mobile.element.io`
+- `develop.element.io`
+- `staging.element.io`
+
+### Link to a user
+
+```
+https://app.element.io/#/user/@alice:matrix.org
+```
+
+Opens the user profile for `@alice:matrix.org`.
+
+### Link to a room by ID or alias
+
+```
+https://app.element.io/#/room/!roomid:matrix.org
+https://app.element.io/#/room/#element-x-android:matrix.org
+```
+
+Opens the specified room. If you are not already a member, you will be prompted to join.
+
+### Link to a specific event in a room
+
+```
+https://app.element.io/#/room/!roomid:matrix.org/$eventid
+```
+
+Opens the room and scrolls the timeline to the specified event.
+
+### Element Call links
+
+```
+https://call.element.io/Example
+```
+
+Opens the named Element Call session directly in the app.
+
+## Developer tools
+
+Use the following `adb` commands on an Android 12 or higher emulator or device to test link verification for the debug build (`io.element.android.x.debug`). Adjust the package ID for other build variants.
+
+<Steps>
+  <Step title="Enable link verification">
+    ```bash
+    adb shell am compat enable 175408749 io.element.android.x.debug
+    ```
+  </Step>
+  <Step title="Reset link verifications">
+    ```bash
+    adb shell pm set-app-links --package io.element.android.x.debug 0 all
+    ```
+  </Step>
+  <Step title="Force re-verification">
+    ```bash
+    adb shell pm verify-app-links --re-verify io.element.android.x.debug
+    ```
+  </Step>
+  <Step title="Print verification state">
+    ```bash
+    adb shell pm get-app-links io.element.android.x.debug
+    ```
+
+    Expected output when verification succeeds:
+
+    ```
+    io.element.android.x.debug:
+      ID: e2ece472-c266-4bf0-829c-be79959a6270
+      Signatures: [B0:B0:51:DC:56:5C:81:2F:E1:7F:6F:3E:94:5B:4D:79:04:71:23:AB:0D:A6:12:86:76:9E:B2:94:91:97:13:0E]
+      Domain verification state:
+        *.element.io: 1024
+    ```
+
+    A state value of `1024` means the domain is verified.
+  </Step>
+</Steps>
+
+<Tip>
+Run these commands after installing a fresh debug build to confirm that link verification is working before testing specific URLs.
+</Tip>

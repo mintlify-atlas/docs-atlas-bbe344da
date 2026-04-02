@@ -1,0 +1,266 @@
+---
+title: "Presenter pattern"
+description: "How Element X Android uses the Presenter/View/State/Event pattern with Molecule for reactive UI."
+---
+
+Every screen in Element X Android is built from the same set of files. This convention, inspired by [Circuit](https://slackhq.github.io/circuit/), makes it easy to navigate the codebase and understand any screen at a glance.
+
+## The five-file pattern
+
+For a screen named `Foo`, the `features/foo/impl` module contains:
+
+| File | Purpose |
+|---|---|
+| `FooNode.kt` | Appyx Node — wires the Presenter to the View, manages the DI scope, handles navigation. |
+| `FooPresenter.kt` | `@Composable` function implementing `Presenter<FooState>`. Produces state from events. |
+| `FooView.kt` | Stateless Composable that renders `FooState` and calls `state.eventSink(event)`. |
+| `FooState.kt` | Immutable data class (or sealed interface) representing the complete UI state. |
+| `FooEvent.kt` | Sealed interface listing every user action the Presenter can handle. |
+| `FooStateProvider.kt` | `PreviewParameterProvider` supplying sample states for `@Preview` and screenshot tests. |
+| `FooPresenterTest.kt` | Unit tests for Presenter logic using Molecule + Turbine (lives in `src/test`). |
+
+<Note>
+Naming is enforced by code coverage rules. Presenters **must** have a `Presenter` suffix, states **must** have a `State` suffix, and so on.
+</Note>
+
+## Unidirectional data flow
+
+```mermaid
+flowchart LR
+    User -->|"taps button"| View
+    View -->|"state.eventSink(event)"| Presenter
+    Presenter -->|"suspend / Flow"| Repos["Repositories / SDK"]
+    Repos -->|"data"| Presenter
+    Presenter -->|"returns State"| View
+    View -->|"recompose"| User
+```
+
+The **View** never calls business logic directly. The **Presenter** never knows about Compose UI widgets. Communication is only through `State` and `Event`.
+
+## The `Presenter` interface
+
+```kotlin
+// libraries/architecture/src/main/kotlin/.../Presenter.kt
+fun interface Presenter<State> {
+    @Composable
+    fun present(): State
+}
+```
+
+A Presenter is a single `@Composable` function that returns an immutable `State`. Molecule runs this function as a `StateFlow`, re-executing it whenever Compose state it reads changes.
+
+## Real example: RoomDetails
+
+### Event — user actions
+
+```kotlin
+// features/roomdetails/impl/.../RoomDetailsEvent.kt
+sealed interface RoomDetailsEvent {
+    data class LeaveRoom(val needsConfirmation: Boolean) : RoomDetailsEvent
+    data object MuteNotification : RoomDetailsEvent
+    data object UnmuteNotification : RoomDetailsEvent
+    data class CopyToClipboard(val text: String) : RoomDetailsEvent
+    data class SetFavorite(val isFavorite: Boolean) : RoomDetailsEvent
+}
+```
+
+### State — immutable UI snapshot
+
+```kotlin
+// features/roomdetails/impl/.../RoomDetailsState.kt
+data class RoomDetailsState(
+    val roomId: RoomId,
+    val roomName: String,
+    val roomAlias: RoomAlias?,
+    val roomAvatarUrl: String?,
+    val roomTopic: RoomTopicState,
+    val memberCount: Long,
+    val isEncrypted: Boolean,
+    val canInvite: Boolean,
+    val canEdit: Boolean,
+    val isFavorite: Boolean,
+    val snackbarMessage: SnackbarMessage?,
+    // ... other fields
+    val eventSink: (RoomDetailsEvent) -> Unit  // callback into Presenter
+)
+```
+
+<Note>
+`eventSink` is a function reference included in the State object. The View calls it to send events back — this avoids any direct coupling between View and Presenter.
+</Note>
+
+### Presenter — business logic
+
+```kotlin
+// features/roomdetails/impl/.../RoomDetailsPresenter.kt
+@Inject
+class RoomDetailsPresenter(
+    private val room: JoinedRoom,
+    private val notificationSettingsService: NotificationSettingsService,
+    // ... other injected dependencies
+) : Presenter<RoomDetailsState> {
+
+    @Composable
+    override fun present(): RoomDetailsState {
+        val scope = rememberCoroutineScope()
+
+        // Collect Flows as Compose state
+        val roomInfo by room.roomInfoFlow.collectAsState()
+        val roomName by remember { derivedStateOf { roomInfo.name?.trim().orEmpty() } }
+
+        fun handleEvent(event: RoomDetailsEvent) {
+            when (event) {
+                RoomDetailsEvent.MuteNotification -> scope.launch {
+                    notificationSettingsService.muteRoom(room.roomId)
+                }
+                is RoomDetailsEvent.SetFavorite -> scope.launch {
+                    room.setIsFavorite(event.isFavorite)
+                }
+                // ...
+            }
+        }
+
+        return RoomDetailsState(
+            roomId = room.roomId,
+            roomName = roomName,
+            // ... build full state
+            eventSink = ::handleEvent,
+        )
+    }
+}
+```
+
+Key Compose APIs used in Presenters:
+
+| API | When to use |
+|---|---|
+| `collectAsState()` | Convert a `Flow` into Compose `State`. |
+| `remember { derivedStateOf { } }` | Derive a value from other state, only recomputing when inputs change. |
+| `rememberCoroutineScope()` | Launch coroutines tied to the composition lifecycle. |
+| `LaunchedEffect(key)` | Run a suspend block when the key changes. |
+| `produceState(initial)` | Collect an async source into a Compose `State`. |
+
+### Node — wires everything together
+
+The Node uses `launchMolecule` to run the Presenter as a `StateFlow`, then renders the View on each emission:
+
+```kotlin
+// features/roomdetails/impl/.../RoomDetailsNode.kt
+@ContributesNode(RoomScope::class)
+@AssistedInject
+class RoomDetailsNode(
+    @Assisted buildContext: BuildContext,
+    @Assisted plugins: List<Plugin>,
+    private val presenter: RoomDetailsPresenter,
+) : Node(buildContext, plugins = plugins) {
+
+    // Runs presenter.present() via Molecule → StateFlow
+    private val stateFlow = launchMolecule { presenter.present() }
+
+    @Composable
+    override fun View(modifier: Modifier) {
+        val state by stateFlow.collectAsState()
+
+        RoomDetailsView(
+            state = state,
+            modifier = modifier,
+            goBack = ::navigateUp,
+            // navigation callbacks wired to the Callback interface
+        )
+    }
+}
+```
+
+### View — stateless rendering
+
+```kotlin
+// features/roomdetails/impl/.../RoomDetailsView.kt
+@Composable
+fun RoomDetailsView(
+    state: RoomDetailsState,
+    goBack: () -> Unit,
+    onShareRoom: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    // Render UI purely from state
+    Text(text = state.roomName)
+
+    // Send events back through the state's eventSink
+    Switch(
+        checked = state.isFavorite,
+        onCheckedChange = { checked ->
+            state.eventSink(RoomDetailsEvent.SetFavorite(checked))
+        }
+    )
+}
+```
+
+## Creating a new feature
+
+Use the Android Studio plugin to scaffold the full module structure:
+
+<Steps>
+  <Step title="Install the plugin">
+    Install [Generate Module from Template](https://plugins.jetbrains.com/plugin/13586-generate-module-from-template) from the JetBrains Marketplace.
+  </Step>
+  <Step title="Generate templates">
+    From the repository root, run the template generation script:
+    ```bash
+    ./tools/templates/generate_templates.sh
+    ```
+  </Step>
+  <Step title="Import file templates">
+    In Android Studio, go to **File → Manage IDE Settings → Import Settings** and select `tmp/file_templates.zip`.
+  </Step>
+  <Step title="Configure the plugin">
+    Go to **Settings → Tools → Module Template Settings**, click **+ → Import From File**, and select `tools/templates/FeatureModule.json`.
+  </Step>
+  <Step title="Create a new feature module">
+    Right-click the `features` package in the Project view and select **Create Module from Template**. Fill in:
+    - `MODULE_NAME` = `myfeature`
+    - `FEATURE_NAME` = `MyFeature`
+
+    Click **Next**, verify the structure, then **Finish**. Sync the project with Gradle.
+  </Step>
+  <Step title="Add presentation classes">
+    Right-click the package inside `impl` where you want to add a screen, and select **Template Presentation Classes**. Enter the base name (e.g. `RootMyFeature`). This generates `Node`, `Presenter`, `View`, `State`, `Event`, and `StateProvider` files.
+  </Step>
+</Steps>
+
+## Testing Presenters
+
+Presenter tests use [Molecule](https://github.com/cashapp/molecule) to run the `@Composable` function in a test coroutine, and [Turbine](https://github.com/cashapp/turbine) to assert on the emitted states:
+
+```kotlin
+// features/roomdetails/src/test/.../RoomDetailsPresenterTest.kt
+class RoomDetailsPresenterTest {
+    @Test
+    fun `muting notifications updates state`() = runTest {
+        val presenter = RoomDetailsPresenter(
+            room = FakeJoinedRoom(),
+            notificationSettingsService = FakeNotificationSettingsService(),
+            // ...
+        )
+        moleculeFlow(RecompositionMode.Immediate) {
+            presenter.present()
+        }.test {
+            val initialState = awaitItem()
+            initialState.eventSink(RoomDetailsEvent.MuteNotification)
+            // assert next state
+        }
+    }
+}
+```
+
+<Warning>
+Avoid class mocking (e.g. Mockk) for project classes. Create `Fake*` implementations of interfaces instead. Mocking is acceptable only for Android framework types (e.g. `Bitmap`).
+</Warning>
+
+<CardGroup cols={2}>
+  <Card title="Architecture overview" icon="layout-dashboard" href="/architecture/overview">
+    The big picture: single activity, Appyx, and Rust SDK.
+  </Card>
+  <Card title="Module structure" icon="boxes" href="/architecture/modules">
+    How features and libraries are split into Gradle modules.
+  </Card>
+</CardGroup>

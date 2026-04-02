@@ -1,0 +1,150 @@
+---
+title: "Pull request guide"
+description: "How to submit, review, and merge pull requests in the Element X Android project."
+---
+
+## Submitting a PR
+
+### Draft PRs
+
+Open a draft PR when:
+
+- You are not yet ready for review (e.g., doing a self-review first).
+- The PR depends on another unmerged PR.
+
+Always state in the description why the PR is a draft. Draft PRs that are not updated after a few days may be removed.
+
+### Base branch
+
+All PRs should target the `develop` branch. Exceptions:
+
+- A feature split across multiple PRs may use a chain of branches; GitHub updates the target automatically as each is merged.
+- Community PRs that need additional work may temporarily target an intermediate branch created by the team.
+
+<Warning>
+The `develop` branch must always be in a releasable state. If a feature is being built over multiple PRs, disable it behind a feature flag until it is complete.
+</Warning>
+
+### PR review assignment
+
+<Steps>
+  <Step title="Assign the reviewers team">
+    Select the `element-x-android-reviewers` team as the reviewer. GitHub uses round-robin to assign one team member automatically.
+  </Step>
+  <Step title="If the reviewer is unavailable">
+    Remove them and re-select the team. GitHub will pick a different reviewer. Alternatively, assign a specific developer directly.
+  </Step>
+  <Step title="After address remarks">
+    Once you've handled all feedback, use the double-arrow next to the reviewer's name to re-request their review.
+  </Step>
+</Steps>
+
+Review target: PRs under 500 lines should be reviewed within one working day. For larger PRs, agree on a timeline with the reviewer.
+
+### Splitting PRs
+
+Split a large PR when:
+
+- The total diff exceeds ~1,000 lines.
+- Independent refactors or renames can be extracted cleanly.
+- Extracting avoids making the main PR harder to review.
+
+Use feature flags to ship partial work on `develop` without exposing it to users.
+
+### Keep PRs focused
+
+Each PR should address a single concern. If you notice an unrelated issue while working, open a separate PR for it. This helps it get reviewed and merged faster without blocking your main change.
+
+---
+
+## PR titles and changelog entries
+
+The PR title **is** the changelog entry. Make it descriptive and user-facing. Do not prefix with "Fixes #…".
+
+<Tip>
+Good: `Add floating date badge in the timeline`  
+Avoid: `Fix #1234` or `WIP: date badge`
+</Tip>
+
+Every PR requires **exactly one** `PR-` label (e.g. `PR-Feature`, `PR-Bugfix`). The label can be added by the author or reviewer, and can be applied after merging as long as the release hasn't been cut yet.
+
+---
+
+## Reviewing a PR
+
+Anyone can review a PR; comments from the community are welcome. An approval from a core team member is required before merging.
+
+### Form checklist
+
+<Accordion title="PR title and description">
+  - Title clearly describes the user-facing change.
+  - Description follows the PR template and provides context.
+  - Reviewer may edit the title to improve clarity or add status prefixes like `[BLOCKED]`.
+</Accordion>
+
+<Accordion title="File changes">
+  - Code follows project guidelines and is correctly formatted.
+  - New classes and files are in the correct module.
+  - Naming is clear and accurate (naming is part of the documentation).
+  - Architecture is respected (logic in Presenter, not in View).
+  - A `PR-` label is applied.
+  - Screenshots included for any UI changes.
+  - Tests are included: unit tests and `allScreensTest` where applicable.
+</Accordion>
+
+<Accordion title="Commits">
+  - Each commit message is short, meaningful, and on one line.
+  - No commits like "WIP" or "Adding temporary code" followed by "Removing temporary code".
+  - The branch should be rebased to remove noise before merge.
+</Accordion>
+
+<Accordion title="Substance">
+  - Test the nominal case and edge cases.
+  - Run the sanity/smoke tests for critical PRs.
+  - For complex PRs, consider a short call with the author to align.
+</Accordion>
+
+---
+
+## Merge conflicts
+
+The PR submitter is responsible for resolving merge conflicts. The branch can be rebased onto `develop` or `develop` can be merged in — whichever the submitter prefers.
+
+<Note>
+GitHub Actions do not run on branches with unresolved merge conflicts. Resolve conflicts before expecting CI results.
+</Note>
+
+---
+
+## When and who can merge
+
+A PR can be merged when:
+
+- At least one core team member has approved it.
+- All reviewers have approved (or non-blocking feedback has been addressed).
+- The PR is not in draft state.
+
+<Warning>
+Do not merge high-risk PRs (e.g., database migrations, SDK reworks) immediately before a release. Prefer merging them after a release so the team has time to catch regressions.
+</Warning>
+
+### Merge type
+
+| Situation | Merge type |
+| :--- | :--- |
+| Default | **Create a merge commit** — keeps the branch visible in history |
+| Noisy commit history | **Squash and merge** — collapses commits; edit the squash message in GitHub |
+
+---
+
+## Resolving conversations
+
+Prefer replying with a short comment like "done" (optionally with the commit hash) rather than clicking "Resolve conversation". Resolving hides the discussion from future readers.
+
+Exception: for large PRs with many comments, resolving handled items helps track remaining work.
+
+---
+
+## Responsibility
+
+The PR submitter is responsible for the incoming change. Reviewers who approve share responsibility for what lands on `develop`. Bugs that slip through should be filed as issues and prioritised before the next release candidate.

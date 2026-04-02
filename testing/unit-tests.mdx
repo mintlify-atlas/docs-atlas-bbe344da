@@ -1,0 +1,123 @@
+---
+title: "Unit tests"
+description: "Writing and running Presenter unit tests with Molecule and Turbine in Element X Android."
+---
+
+Unit tests in Element X Android focus on testing `Presenter` logic using [Molecule](https://github.com/cashapp/molecule) and [Turbine](https://github.com/cashapp/turbine). Architecture tests are enforced by [Konsist](https://github.com/LemonAppDev/konsist).
+
+## Philosophy
+
+**Prefer Fake implementations over mocks.** The project avoids class mocking libraries such as `mockk` for production code. Instead, create `Fake` implementations of interfaces in the `features/*/test` module. Mocking is acceptable only for Android framework classes (e.g., `Bitmap`) where a real or fake implementation is impractical.
+
+This keeps tests fast, explicit, and free from mock framework brittleness.
+
+## Naming conventions
+
+Naming is enforced by Konsist architecture tests, so the following suffixes are required:
+
+| Class type | Required suffix | Example |
+| --- | --- | --- |
+| Presenter | `Presenter` | `MessagesPresenter` |
+| UI state | `State` | `MessagesState` |
+| Presenter test | `PresenterTest` | `MessagesPresenterTest` |
+| Preview provider | `StateProvider` | `MessagesStateProvider` |
+
+## The Molecule + Turbine test pattern
+
+Presenters expose a single `present(): State` composable function. Tests drive this function using Molecule's compose-runtime test harness and collect emitted states with Turbine's `testWithLifecycleOwner` helper.
+
+The test below is taken from `MessagesPresenterTest.kt`:
+
+```kotlin
+@Test
+fun `present - initial state`() = runTest {
+    val presenter = createMessagesPresenter()
+    presenter.testWithLifecycleOwner {
+        val initialState = consumeItemsUntilTimeout().last()
+        assertThat(initialState.roomId).isEqualTo(A_ROOM_ID)
+        assertThat(initialState.roomName).isEqualTo("")
+        assertThat(initialState.userEventPermissions.canSendMessage).isTrue()
+        assertThat(initialState.snackbarMessage).isNull()
+    }
+}
+```
+
+Key helpers:
+
+- `presenter.testWithLifecycleOwner { ... }` — launches the Presenter inside a test composition with a simulated lifecycle.
+- `consumeItemsUntilTimeout()` — collects all states emitted within a timeout window and returns the list.
+- `consumeItemsUntilPredicate { ... }` — collects states until a predicate is satisfied.
+- `lambdaRecorder { ... }` — records calls made to a lambda so you can assert interactions without mocking.
+
+### Fakes
+
+Place fake implementations in the `features/*/test` module so other modules can reuse them. A fake implements the real interface using predictable in-memory behaviour:
+
+```kotlin
+// libraries/matrix/test/.../FakeJoinedRoom.kt
+class FakeJoinedRoom(
+    val baseRoom: FakeBaseRoom = FakeBaseRoom(),
+    val liveTimeline: FakeTimeline = FakeTimeline(),
+    val typingNoticeResult: () -> Result<Unit> = { Result.success(Unit) },
+) : JoinedRoom { ... }
+```
+
+Pass fakes into the presenter under test via its constructor:
+
+```kotlin
+val room = FakeJoinedRoom(
+    baseRoom = FakeBaseRoom(roomPermissions = roomPermissions()),
+    typingNoticeResult = { Result.success(Unit) },
+)
+val presenter = createMessagesPresenter(joinedRoom = room)
+```
+
+## Running unit tests
+
+### All modules
+
+```bash
+./gradlew test
+```
+
+### A specific module
+
+```bash
+./gradlew :features:messages:impl:test
+```
+
+<Tip>
+Add `--no-build-cache` if you encounter unexplained compilation failures caused by a stale Gradle cache.
+</Tip>
+
+## Code coverage with Kover
+
+[Kover](https://github.com/Kotlin/kotlinx-kover) measures unit-test code coverage. Only unit tests contribute to coverage results; Maestro UI tests do not.
+
+### Generate an HTML report
+
+```bash
+./gradlew :app:koverHtmlReport
+```
+
+Open the report at `app/build/reports/kover/html/index.html`.
+
+### Verify thresholds
+
+```bash
+./gradlew :app:koverVerify
+```
+
+The CI runs this check on every pull request. If the check fails because coverage exceeds the configured `maxValue`, update `minValue` and `maxValue` for the `Global minimum code coverage.` rule in `app/build.gradle.kts`.
+
+## Konsist architecture tests
+
+[Konsist](https://github.com/LemonAppDev/konsist) runs as ordinary unit tests and enforces structural rules across the codebase — for example, that every `Presenter` class exposes a `present()` method and that `State` classes follow the correct naming pattern.
+
+Konsist tests live alongside the rest of the unit tests and are executed by:
+
+```bash
+./gradlew test
+```
+
+No separate setup is required. If you add a new class that violates an architecture rule, the Konsist tests will fail with a descriptive message identifying the offending class.

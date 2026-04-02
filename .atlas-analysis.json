@@ -1,0 +1,110 @@
+{
+  "projectType": "saas",
+  "projectName": "Element X Android",
+  "projectDescription": "A next-generation Android Matrix messaging client built with the Matrix Rust SDK and Jetpack Compose, providing secure, end-to-end encrypted communication.",
+  "theme": "almond",
+  "primaryColor": "#2c0444",
+  "lightColor": "#f13155",
+  "darkColor": "#d5cbdf",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "getting-started/setup",
+              "getting-started/build"
+            ]
+          },
+          {
+            "group": "Architecture",
+            "pages": [
+              "architecture/overview",
+              "architecture/modules",
+              "architecture/presenter-pattern",
+              "architecture/rust-sdk"
+            ]
+          },
+          {
+            "group": "Features",
+            "pages": [
+              "features/messaging",
+              "features/notifications",
+              "features/authentication",
+              "features/deep-links",
+              "features/analytics"
+            ]
+          },
+          {
+            "group": "Testing",
+            "pages": [
+              "testing/unit-tests",
+              "testing/screenshot-tests",
+              "testing/integration-tests"
+            ]
+          },
+          {
+            "group": "Design System",
+            "pages": [
+              "design/compound",
+              "design/theming"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Contributing",
+        "groups": [
+          {
+            "group": "Contributing Guide",
+            "pages": [
+              "contributing/overview",
+              "contributing/pull-requests",
+              "contributing/code-style",
+              "contributing/strings-translations"
+            ]
+          },
+          {
+            "group": "CI & Releases",
+            "pages": [
+              "contributing/ci",
+              "contributing/nightly-builds",
+              "contributing/release-process"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "End-to-end encrypted Matrix messaging",
+    "Built with Matrix Rust SDK via FFI bindings",
+    "Jetpack Compose UI with Appyx navigation",
+    "Presenter/View/State architecture pattern",
+    "OIDC authentication support",
+    "Push notifications via FCM and UnifiedPush",
+    "Voice messages and media sharing",
+    "Room calls via Element Call",
+    "Screenshot testing with Paparazzi",
+    "Multi-module Gradle project with Metro DI"
+  ],
+  "publicApiSurface": [
+    "features/*/api — Public interfaces and data classes for each feature",
+    "libraries/matrix/api — Matrix SDK wrapper API",
+    "libraries/architecture — Base Presenter, Node, and architecture classes",
+    "libraries/compound — Compound design system tokens and components",
+    "libraries/designsystem — Shared UI Composables and theming",
+    "appnav — Application navigation graph",
+    "features/login — Authentication and session management",
+    "features/messages — Room timeline and messaging",
+    "features/roomdetails — Room settings and member management",
+    "features/verifysession — Session verification and security",
+    "features/preferences — User and app preferences",
+    "features/securebackup — Encryption key backup",
+    "libraries/push — Push notification infrastructure",
+    "libraries/featureflag — Feature flag management"
+  ]
+}

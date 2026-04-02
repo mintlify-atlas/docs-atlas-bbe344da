@@ -1,0 +1,118 @@
+---
+title: "Push notifications"
+description: "How Element X Android delivers push notifications via FCM and UnifiedPush."
+---
+
+Element X Android keeps you up to date with new messages through push notifications. This page explains how the notification system works and how you can configure it.
+
+## How Matrix sync works
+
+A Matrix client stays up to date by polling the homeserver using an API called `/sync`. The client sends a request, and the server holds it open until new data is available (a technique called **HTTP long polling**). Once the server responds with new events, the client processes them and immediately opens the next request.
+
+While the app is in the foreground, Element X Android runs a continuous sync with a 30-second server timeout and no delay between requests, so new messages appear almost instantly.
+
+When the app moves to the background, continuous sync would drain the battery. Push notifications solve this by waking the app only when there is something to process.
+
+## Push vs notification
+
+These terms are often confused:
+
+- A **push** is a signal sent from a server to wake up the app. It typically carries only a minimal payload (such as a room ID and event ID) rather than the full message content.
+- A **notification** is what you see on screen. The app creates the notification locally after it has synced with the homeserver to retrieve the actual event content.
+
+Receiving a visible notification therefore involves two steps: receiving the push, then syncing with the homeserver.
+
+## Privacy and the push gateway
+
+Element X Android does not send pushes directly from your homeserver to your device. The flow is:
+
+```
+Homeserver → Push Gateway (Sygnal) → Push Provider (FCM / UnifiedPush) → Device
+```
+
+The push gateway used by Element is [Sygnal](https://github.com/matrix-org/sygnal), a reference implementation hosted by matrix.org. The push payload sent through Sygnal contains only the `eventId` and `roomId` — no message content — to protect your privacy. The app then syncs with your own homeserver to retrieve the event.
+
+<Note>
+If you build or self-host your own Matrix client, you must run your own Sygnal instance configured with the appropriate push provider credentials.
+</Note>
+
+## Push providers
+
+<Tabs>
+  <Tab title="FCM (Google Play)">
+    The Google Play build of Element X Android uses **Firebase Cloud Messaging (FCM)** as the push provider. FCM requires Google Play Services to be installed and running on the device.
+
+    When a message arrives that should notify you, your homeserver contacts Sygnal, which forwards a silent push to FCM, which wakes the app. Element X Android then uses Android's `WorkManager` API to schedule a background sync and generate the notification.
+
+    ```
+    Homeserver → Sygnal → FCM → Element X Android
+                                  └─ sync → Homeserver
+                                  └─ display notification
+    ```
+
+    ### FCM fallback mode
+
+    If Element X Android cannot obtain a FCM push token (for example, due to outdated Google Play Services), it falls back to periodic background sync using `WorkManager`. This mode is less reliable because Android's battery-saving modes (App Standby, Doze) can delay or prevent background work. In this state you may receive a burst of notifications when you next pick up your phone.
+
+    The app will alert you to the problem and, where possible, guide you to a troubleshooting screen to fix FCM registration.
+  </Tab>
+  <Tab title="UnifiedPush (F-Droid)">
+    The F-Droid build of Element X Android has no dependency on Firebase or Google Play Services. It uses **UnifiedPush**, an open standard for push notifications that works with alternative distributors such as [ntfy](https://ntfy.sh).
+
+    Because Android's `WorkManager` and `JobScheduler` APIs are affected by Doze mode and may not execute for hours, the F-Droid build uses `AlarmManager` with exact alarms instead. These alarms can fire even during idle mode (subject to system-level rate limiting of approximately once per minute under normal conditions, and once per 15 minutes in low-power mode).
+
+    When the alarm fires, the app acquires a temporary wake lock (to keep the CPU and radio active) and runs the sync in a foreground service. A persistent notification is shown while the service is running, as required by Android.
+
+    <Warning>
+    Background sync on F-Droid builds is inherently less reliable than FCM push, particularly on devices with aggressive battery optimisation (e.g. MIUI, Sony Stamina Mode). For the most reliable notifications, consider allowing Element X Android to ignore battery optimisation in your device settings.
+    </Warning>
+  </Tab>
+</Tabs>
+
+## Foreground sync
+
+When the app is open and visible, Element X Android runs a continuous sync regardless of whether FCM or UnifiedPush is configured. Incoming pushes are ignored in this state because the app is already receiving events in real time.
+
+## How the app processes a push
+
+<Steps>
+  <Step title="Push received">
+    A high-priority push arrives from FCM or UnifiedPush containing only `roomId` and `eventId`.
+  </Step>
+  <Step title="SDK fastlane mode">
+    The Rust SDK attempts to load the event data quickly from cache before performing a full sync. This can result in the notification appearing faster.
+  </Step>
+  <Step title="Full sync">
+    The app performs a `/sync` request to the homeserver to retrieve all new events, including encrypted messages. Push rules are evaluated client-side for encrypted messages, since the homeserver cannot inspect their content.
+  </Step>
+  <Step title="Notification displayed">
+    The app generates a local notification from the synced events and displays it in the system notification drawer.
+  </Step>
+</Steps>
+
+## Notification settings
+
+You can control notifications in **Settings → Notifications**:
+
+| Setting | Effect |
+|---|---|
+| **Enable notifications for this account** | Instructs Sygnal to send or stop sending pushes to all your devices. |
+| **Enable notifications for this device** | Disables notifications locally on this device only. The push server continues sending pushes, but the app ignores them. |
+
+Per-room notification settings let you override the default for individual rooms (for example, to mute a noisy room or always notify for a specific room).
+
+## Configuring a custom push gateway
+
+If you are running a self-hosted Matrix deployment or have forked Element X Android, you will need to configure your own push gateway:
+
+<Steps>
+  <Step title="Deploy Sygnal">
+    Set up a [Sygnal](https://github.com/matrix-org/sygnal) instance with the credentials for your push provider (FCM server key or UnifiedPush endpoint).
+  </Step>
+  <Step title="Register a pusher">
+    On login, the app registers a pusher with your homeserver, pointing to your Sygnal instance URL.
+  </Step>
+  <Step title="Verify the flow">
+    Send a test message and confirm the push flows from the homeserver through Sygnal to the device.
+  </Step>
+</Steps>

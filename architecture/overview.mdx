@@ -1,0 +1,121 @@
+---
+title: "Architecture overview"
+description: "How Element X Android is structured: single-activity Compose app with Appyx navigation and Molecule-powered Presenters."
+---
+
+Element X Android is a single-activity, fully Jetpack Compose application. The entire UI is driven by a tree of Appyx `Node` objects rooted at `MainActivity`, with state managed by Molecule-powered `Presenter` classes and the Matrix Rust SDK handling all server communication and cryptography.
+
+## High-level structure
+
+`MainActivity` creates and hosts the `RootNode`. Every screen in the app is an Appyx `Node`, and those nodes form a tree that represents the navigation state. There are no Fragments and no multiple Activities.
+
+```mermaid
+flowchart TD
+    A[MainActivity] --> B[RootNode]
+    B --> C[LoggedInNode]
+    B --> D[LoginNode]
+    C --> E[HomeNode]
+    C --> F[RoomNode]
+    F --> G[MessagesNode]
+    F --> H[RoomDetailsNode]
+```
+
+## The three layers
+
+```mermaid
+flowchart TB
+    subgraph UI["UI layer (features/)"]
+        View["View\n(Stateless Composable)"]
+        Presenter["Presenter\n(@Composable present())"]
+        Node["Node\n(wires Presenter → View)"]
+    end
+    subgraph Libraries["Libraries (libraries/matrix/api)"]
+        MatrixAPI["MatrixClient / JoinedRoom\nKotlin wrapper types"]
+    end
+    subgraph SDK["Matrix Rust SDK"]
+        RustSDK["matrix-rust-sdk\n(Rust + UniFFI bindings)"]
+    end
+
+    View -- "Event (user action)" --> Presenter
+    Presenter -- "State (immutable)" --> View
+    Node --> Presenter
+    Node --> View
+    Presenter --> MatrixAPI
+    MatrixAPI --> RustSDK
+```
+
+| Layer | Responsibility |
+|---|---|
+| **Matrix Rust SDK** | Sync, encryption, storage — written in Rust, exposed via UniFFI Kotlin bindings |
+| **`libraries/matrix`** | Kotlin wrappers (`MatrixClient`, `JoinedRoom`, etc.) that isolate UI from raw SDK types |
+| **`features/`** | Screens and flows — Presenters, Views, States, and Events |
+
+## Key frameworks
+
+<CardGroup cols={2}>
+  <Card title="Appyx" icon="route" href="https://bumble-tech.github.io/appyx/">
+    Model-driven navigation. Every screen is a `Node`. Navigation state is a typed model (e.g. `BackStack`) — no string-based route IDs.
+  </Card>
+  <Card title="Molecule" icon="atom" href="https://github.com/cashapp/molecule">
+    Runs `@Composable` Presenter functions as a `StateFlow` using the Compose runtime — no `ViewModel` needed.
+  </Card>
+  <Card title="Metro" icon="injector" href="https://zacsweers.github.io/metro/latest/">
+    Compile-time dependency injection. Replaces Dagger/Hilt with a simpler, Kotlin-first API.
+  </Card>
+  <Card title="Jetpack Compose" icon="layout-panel-top">
+    The UI toolkit. Both Views and Presenters are pure Compose — configuration changes are handled by the Compose runtime.
+  </Card>
+</CardGroup>
+
+## The Event → State data flow
+
+Every screen follows the same unidirectional data flow:
+
+```mermaid
+sequenceDiagram
+    participant User
+    participant View
+    participant Presenter
+    participant SDK as Matrix SDK / Repositories
+
+    User->>View: Taps a button
+    View->>Presenter: eventSink(SomeEvent)
+    Presenter->>SDK: Calls suspend fun / Flow
+    SDK-->>Presenter: Emits new data
+    Presenter-->>View: Returns updated State
+    View-->>User: Re-renders UI
+```
+
+1. The **View** is a stateless `@Composable` that renders a `State` object.
+2. When the user interacts, the View calls `state.eventSink(event)`.
+3. The **Presenter** handles the event, updates its internal Compose state, and returns a new `State` on the next composition.
+4. The **View** automatically recomposes with the new state.
+
+<Note>
+There are no `ViewModel` classes in Element X Android. Compose handles configuration changes (screen rotation, etc.) natively via `remember` and `rememberCoroutineScope`. Molecule drives Presenter execution as a `StateFlow` on the Node.
+</Note>
+
+## Navigation: Appyx nodes
+
+Navigation is model-driven. A `ParentNode` holds a navigation model (e.g. `BackStack<NavTarget>`) that determines which child `Node` is active. The `ParentNode` only knows about its direct children — features are decoupled from each other.
+
+```mermaid
+flowchart TD
+    RootFlowNode --> LoggedInAppScopeFlowNode
+    LoggedInAppScopeFlowNode --> HomeFlowNode
+    HomeFlowNode --> RoomFlowNode
+    RoomFlowNode --> MessagesNode
+    RoomFlowNode --> RoomDetailsNode
+    RoomDetailsNode --> RoomMemberListNode
+```
+
+Navigation callbacks between features are wired up in the `app` and `appnav` modules — individual feature modules are unaware of each other.
+
+<CardGroup cols={2}>
+  <Card title="Module structure" icon="boxes" href="/architecture/modules">
+    How features and libraries are organized into Gradle modules.
+  </Card>
+  <Card title="Presenter pattern" icon="presentation-screen" href="/architecture/presenter-pattern">
+    The five-file screen pattern in detail.
+  </Card>
+</CardGroup>

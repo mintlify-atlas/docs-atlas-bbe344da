@@ -1,0 +1,238 @@
+---
+title: "Building the app"
+description: "Compile Element X Android from source and run it on a device or emulator."
+---
+
+<Info>
+  **Prerequisites**: Complete [Environment setup](/getting-started/setup) before following these instructions.
+</Info>
+
+## Build with Android Studio
+
+Open the project in Android Studio. In the toolbar, select the **app** run configuration (not one of the sample apps), choose a connected device or emulator, and click **Run**.
+
+<Warning>
+  The project contains several standalone sample apps in addition to the main `app` module. Always select the `app` configuration to build and run the real application.
+</Warning>
+
+## Build from the command line
+
+Use the Gradle wrapper at the root of the repository for all command-line builds. No separate Gradle installation is required.
+
+<CodeGroup>
+
+```bash Debug build
+./gradlew assembleDebug
+```
+
+```bash Release build (unsigned)
+./gradlew assembleRelease
+```
+
+</CodeGroup>
+
+The output APK is placed in `app/build/outputs/apk/`.
+
+## Run checks and tests
+
+<CodeGroup>
+
+```bash Unit tests
+./gradlew test
+```
+
+```bash Lint
+./gradlew lint
+```
+
+```bash Format code (ktlint)
+./gradlew ktlintFormat
+```
+
+```bash Check code style (ktlint)
+./gradlew ktlintCheck --continue
+```
+
+```bash Static analysis (detekt)
+./gradlew detekt
+```
+
+```bash All quality checks
+./tools/quality/check.sh
+```
+
+</CodeGroup>
+
+### Code coverage
+
+[Kover](https://github.com/Kotlin/kotlinx-kover) tracks unit test coverage. Generate an HTML report with:
+
+```bash
+./gradlew :app:koverHtmlReport
+```
+
+Open the report at `app/build/reports/kover/html/index.html`. To verify that coverage thresholds are met (the same check the CI runs on every pull request):
+
+```bash
+./gradlew :app:koverVerify
+```
+
+## Build flavors
+
+The project has two main build flavors:
+
+| Flavor | Description |
+|--------|-------------|
+| `gplay` | Google Play variant. Includes Firebase Cloud Messaging for push notifications. |
+| `fdroid` | F-Droid variant. Uses UnifiedPush; no proprietary Google dependencies. |
+
+Specify the flavor in your Gradle task:
+
+```bash
+./gradlew assembleGplayDebug
+./gradlew assembleFdroidDebug
+```
+
+The CI artifact names follow the same convention: `vector-Gplay-debug` and `vector-Fdroid-debug`.
+
+## Build against a local Rust SDK
+
+By default, the app pulls the Rust SDK from Maven. If you want to test local changes to the SDK:
+
+<Steps>
+  <Step title="Build the SDK">
+    Run the helper script from the repository root. It will prompt you for the path to your local `matrix-rust-sdk` checkout, build it, and produce an AAR:
+
+    ```bash
+    ./tools/sdk/build-rust-sdk
+    ```
+
+    Pass `--help` to see all available options:
+
+    ```bash
+    ./tools/sdk/build-rust-sdk --help
+    ```
+  </Step>
+
+  <Step title="Verify the AAR">
+    The script places the output at `libraries/rustsdk/matrix-rust-sdk.aar`. The Element X Android build picks this up automatically — no other changes are needed.
+  </Step>
+
+  <Step title="Switch back to the published SDK">
+    Delete the local AAR to revert to the Maven release:
+
+    ```bash
+    rm libraries/rustsdk/matrix-rust-sdk.aar
+    ```
+  </Step>
+</Steps>
+
+<Note>
+  Rust toolchain prerequisites (NDK, `cargo-ndk`, Rust targets) must be installed before running the build script. See [Environment setup](/getting-started/setup#set-up-the-rust-toolchain-optional).
+</Note>
+
+---
+
+## Install from a GitHub release
+
+You can install a signed release build directly from the [GitHub releases page](https://github.com/element-hq/element-x-android/releases) without building from source.
+
+### Universal APK (easiest)
+
+The universal APK works on all Android devices but is not optimized for any specific device architecture.
+
+<Steps>
+  <Step title="Download the APK">
+    Open the GitHub release page in your phone's browser and download the universal APK attached to the release.
+  </Step>
+
+  <Step title="Install">
+    Open the APK from the download notification or from your file manager, and follow the on-screen prompts.
+  </Step>
+</Steps>
+
+<Note>
+  If an older version of the app is already installed, you can upgrade directly as long as the release version is newer. If the installed version is newer, you must uninstall first. If it was installed from the Play Store, a sideloaded APK can upgrade it without uninstalling.
+</Note>
+
+### App Bundle (device-optimized APK)
+
+GitHub releases include an Android App Bundle (`.aab`). Use `bundletool` to generate a device-specific APK from the bundle.
+
+<Steps>
+  <Step title="Clone the repository">
+    The project's debug keystore is used to sign the generated APK.
+
+    ```bash
+    git clone https://github.com/element-hq/element-x-android.git
+    ```
+  </Step>
+
+  <Step title="Install bundletool">
+    ```bash
+    brew install bundletool
+    ```
+
+    For other platforms, follow the [bundletool installation guide](https://developer.android.com/studio/command-line/bundletool).
+  </Step>
+
+  <Step title="Download the App Bundle">
+    From the [releases page](https://github.com/element-hq/element-x-android/releases), download `app-release-signed.aab`.
+  </Step>
+
+  <Step title="Generate APKs">
+    Run `bundletool` from inside the cloned repository, pointing to the downloaded bundle:
+
+    ```bash
+    bundletool build-apks \
+      --bundle=<PATH_TO_APP-RELEASE-SIGNED.AAB> \
+      --output=./tmp/elementx.apks \
+      --ks=./app/signature/debug.keystore \
+      --ks-pass=pass:android \
+      --ks-key-alias=androiddebugkey \
+      --key-pass=pass:android \
+      --overwrite
+    ```
+  </Step>
+
+  <Step title="Install on your device">
+    Connect a device or start an emulator, then run:
+
+    ```bash
+    bundletool install-apks --apks=./tmp/elementx.apks
+    ```
+  </Step>
+</Steps>
+
+<Warning>
+  If the app was previously installed from the Play Store, you must uninstall it first — the debug keystore signature will not match the Play Store signature. If installed from a previous GitHub release, you can upgrade without uninstalling.
+</Warning>
+
+---
+
+## Install from a CI build
+
+CI builds are produced for every pull request. This is useful for testing a specific branch or PR without building locally.
+
+<Steps>
+  <Step title="Create a GitHub token">
+    Go to [https://github.com/settings/tokens](https://github.com/settings/tokens) and create a **classic token** with the `repo/public_repo` scope. Save the token locally.
+  </Step>
+
+  <Step title="Get the artifact URL">
+    1. Open the pull request on GitHub.
+    2. In the checks section at the bottom, click **APK Build / Build debug APKs**.
+    3. Click **Summary** and scroll to the bottom.
+    4. Copy the link for `vector-Fdroid-debug` (F-Droid variant) or `vector-Gplay-debug` (GPlay variant).
+  </Step>
+
+  <Step title="Download the artifact">
+    From the repository root, run the download script with your token and the artifact URL:
+
+    ```bash
+    python3 ./tools/github/download_github_artifacts.py
+    ```
+
+    The script downloads the artifact zip and extracts the APKs into `./tmp/`.
+  </Step>
+</Steps>

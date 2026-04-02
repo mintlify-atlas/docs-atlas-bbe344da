@@ -1,0 +1,158 @@
+---
+title: "Nightly builds"
+description: "How to access and install Element X Android nightly builds from CI."
+---
+
+Nightly builds let you run the latest code from the `develop` branch in a release-signed APK, without waiting for an official release.
+
+---
+
+## What is the nightly build?
+
+The nightly build is:
+
+- Built automatically every day from the `develop` branch.
+- A **release-mode** build (not debug).
+- Signed with a dedicated nightly signing key.
+- Published under a separate app ID: `io.element.android.x.nightly`.
+
+Because it has a different app ID, the nightly build can be installed **alongside** the production Element X Android app on the same device.
+
+<Note>
+The nightly build is a universal APK (compatible with all device architectures). This makes the file slightly larger than a device-optimised split APK, but has no other side effects.
+</Note>
+
+Using the nightly build as your primary app on your main account is recommended — it helps the team catch regressions early. If you experience a regression, report it to the team and fall back to the production app.
+
+---
+
+## Installing via Firebase App Distribution
+
+The nightly build is distributed through Firebase App Distribution. To register:
+
+1. Open the registration link: [https://appdistribution.firebase.dev/i/7de2dbc61e7fb2a6](https://appdistribution.firebase.dev/i/7de2dbc61e7fb2a6)
+2. Follow the on-screen instructions to accept the invite and install the Firebase App Tester app.
+3. New nightly builds will appear in the tester app automatically.
+
+---
+
+## Installing from a GitHub release
+
+You can also install Element X Android from a tagged GitHub release.
+
+### Option 1: Universal APK (simplest)
+
+<Steps>
+  <Step title="Open the release page on your phone">
+    Navigate to [https://github.com/element-hq/element-x-android/releases](https://github.com/element-hq/element-x-android/releases) in your phone's browser.
+  </Step>
+  <Step title="Download the APK">
+    Find the release you want and download the universal APK asset attached to it.
+  </Step>
+  <Step title="Install">
+    Open the downloaded APK from the notification or file manager and follow the installation prompts. You may need to allow installs from unknown sources in your device settings.
+  </Step>
+</Steps>
+
+### Option 2: Device-optimised APK from App Bundle
+
+The GitHub release includes an `app-release-signed.aab` (Android App Bundle). You can extract a device-optimised APK from it using `bundletool`.
+
+**Requirements:** Git, `bundletool` ([installation instructions](https://developer.android.com/studio/command-line/bundletool)), a connected device or running emulator.
+
+<Steps>
+  <Step title="Clone the repository (for the debug keystore)">
+    ```bash
+    git clone https://github.com/element-hq/element-x-android.git
+    ```
+  </Step>
+  <Step title="Download the App Bundle">
+    From the [releases page](https://github.com/element-hq/element-x-android/releases), download `app-release-signed.aab` for the release you want.
+  </Step>
+  <Step title="Generate APKs from the bundle">
+    ```bash
+    bundletool build-apks \
+      --bundle=<PATH_TO_APP-RELEASE-SIGNED.AAB> \
+      --output=./tmp/elementx.apks \
+      --ks=./app/signature/debug.keystore \
+      --ks-pass=pass:android \
+      --ks-key-alias=androiddebugkey \
+      --key-pass=pass:android \
+      --overwrite
+    ```
+  </Step>
+  <Step title="Install on your device">
+    ```bash
+    bundletool install-apks --apks=./tmp/elementx.apks
+    ```
+  </Step>
+</Steps>
+
+---
+
+## Installing from a CI artifact (specific PR or branch build)
+
+Every PR triggers a CI build that produces debug APKs as downloadable artifacts. This is useful for testing a specific PR before it is merged.
+
+### 1. Create a GitHub personal access token
+
+Go to [https://github.com/settings/tokens](https://github.com/settings/tokens) and create a **classic token** with the `repo/public_repo` scope. Save the token.
+
+### 2. Get the artifact URL
+
+1. Open the pull request on GitHub.
+2. In the checks section, click **APK Build / Build debug APKs**.
+3. Click **Summary** and scroll to the bottom.
+4. Copy either:
+   - `vector-Fdroid-debug` — F-Droid flavour
+   - `vector-Gplay-debug` — Google Play flavour
+
+### 3. Download the artifact
+
+From the repository root, run:
+
+```bash
+python3 ./tools/github/download_github_artifacts.py
+```
+
+The script downloads the artifact zip and extracts the APKs into `./tmp/`. Install the appropriate APK for your device architecture using `adb install`.
+
+---
+
+## Build variants
+
+| Variant | Description |
+| :--- | :--- |
+| `GplayDebug` | Debug build with Google Play services |
+| `FdroidDebug` | Debug build without proprietary services |
+| `GplayNightly` | Nightly release build distributed via Firebase |
+| `GplayRelease` | Production release build published to Google Play |
+
+---
+
+## Building a nightly locally (core team only)
+
+<Note>
+This requires access to signing credentials stored in Passbolt. For external contributors, use the Firebase App Distribution link above.
+</Note>
+
+Add the following to `~/.gradle/gradle.properties`:
+
+```properties
+signing.element.nightly.storePassword=VALUE_FROM_PASSBOLT
+signing.element.nightly.keyId=VALUE_FROM_PASSBOLT
+signing.element.nightly.keyPassword=VALUE_FROM_PASSBOLT
+```
+
+Export the Firebase token:
+
+```bash
+export FIREBASE_TOKEN=VALUE_FROM_PASSBOLT
+```
+
+Then build and upload:
+
+```bash
+git checkout develop
+./gradlew assembleGplayNightly appDistributionUploadGplayNightly
+```

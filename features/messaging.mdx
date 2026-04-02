@@ -1,0 +1,147 @@
+---
+title: "Messaging"
+description: "Room timeline, message types, reactions, polls, voice messages, and Element Call in Element X Android."
+---
+
+Element X Android lets you send and receive messages in Matrix rooms. This page covers the messaging features available in the app.
+
+## Room list and navigation
+
+When you open Element X Android, the room list shows all the rooms and direct messages for your account. Rooms are ordered by recency so your most active conversations appear at the top.
+
+Tap a room to open its timeline. The back button or swipe gesture returns you to the room list.
+
+## Message types
+
+The message composer supports several content types:
+
+<CardGroup cols={2}>
+  <Card title="Text" icon="type">
+    Plain text and formatted messages with Markdown. Supports bold, italic, code, bullet lists, and blockquotes.
+  </Card>
+  <Card title="Images" icon="image">
+    Photos from your gallery or camera. Displayed inline in the timeline with tap-to-expand.
+  </Card>
+  <Card title="Video" icon="video">
+    Video clips attached from your device. Playable inline in the timeline.
+  </Card>
+  <Card title="Audio / voice notes" icon="mic">
+    Pre-recorded audio files or voice notes recorded directly in the app.
+  </Card>
+  <Card title="Files" icon="file">
+    Any file type shared from your device. Recipients can download and open with any compatible app.
+  </Card>
+  <Card title="Locations" icon="map-pin">
+    Static location pins shared from the map picker.
+  </Card>
+</CardGroup>
+
+## Sending a message
+
+<Steps>
+  <Step title="Open the composer">
+    Tap the text field at the bottom of the room timeline.
+  </Step>
+  <Step title="Type or attach content">
+    Enter text, or tap the attachment icon to choose a file, image, video, or location. Tap the microphone icon to record a voice note.
+  </Step>
+  <Step title="Mention a user">
+    Type `@` followed by a name to search for room members. Select a member from the suggestions to create a mention. Mentioned users receive a notification even when their room notification setting is set to muted.
+  </Step>
+  <Step title="Send">
+    Tap the send button (or press Enter on a hardware keyboard).
+  </Step>
+</Steps>
+
+## Message actions
+
+Long-press any message in the timeline to open the action menu. The following actions are available depending on the message type and your permissions:
+
+| Action | Description |
+|---|---|
+| **Reply** | Quote the selected message and compose a response in-thread. |
+| **Edit** | Modify a message you sent. The timeline shows an "edited" indicator. |
+| **Delete / redact** | Remove the message for all participants. Redacted messages are replaced by a placeholder. |
+| **React** | Choose an emoji reaction. Reactions are shown below the message and other members can add the same reaction. |
+| **Forward** | Send a copy of the message to another room. |
+| **Copy** | Copy the message text to the clipboard. |
+| **Report** | Flag the content to your homeserver administrator. |
+| **Pin** | Pin the message to the room so members can find it quickly via the pinned-messages banner. |
+
+## Voice messages
+
+You can record a voice message directly in the composer without leaving the conversation.
+
+<Steps>
+  <Step title="Start recording">
+    Tap and hold the microphone icon in the message composer. Grant microphone permission when prompted.
+  </Step>
+  <Step title="Record">
+    Speak into the device microphone. A waveform visualisation and timer are shown while recording.
+  </Step>
+  <Step title="Review or send">
+    Release the microphone button to preview the recording before sending, or swipe left to cancel. Tap the send button to post the voice note.
+  </Step>
+</Steps>
+
+Voice messages appear in the timeline with a waveform and play/pause controls. Tap play to listen inline.
+
+## Polls
+
+Polls let you ask questions and collect votes from room members.
+
+### Creating a poll
+
+<Steps>
+  <Step title="Open the attachment menu">
+    Tap the **+** icon in the message composer.
+  </Step>
+  <Step title="Select Poll">
+    Choose **Poll** from the menu.
+  </Step>
+  <Step title="Write the question and answers">
+    Enter the poll question and add between 2 and 20 answer options.
+  </Step>
+  <Step title="Send">
+    Tap **Create poll**. The poll appears in the timeline for all room members to vote on.
+  </Step>
+</Steps>
+
+### Voting on a poll
+
+Tap an answer in the poll card to cast your vote. You can change your vote at any time while the poll is open. The current vote counts and percentages update live.
+
+The poll creator can end the poll from the message action menu. Once ended, the results are finalised and no further votes are accepted.
+
+## Read receipts and typing indicators
+
+- **Read receipts** — avatars of members who have read a message appear below it in the timeline.
+- **Typing indicators** — when one or more members are composing a message, an animated indicator appears at the bottom of the timeline showing who is typing.
+
+## Threads
+
+You can reply to a specific message to create a threaded conversation. Threaded replies are grouped separately from the main timeline to keep discussions focused. Tap **View thread** on a message with replies to open the thread view, then compose replies within it.
+
+## Room calls via Element Call
+
+Element X Android supports audio and video calls inside rooms using [Element Call](https://element.io/element-call), which is built on the Matrix protocol.
+
+<Steps>
+  <Step title="Start a call">
+    Tap the call icon in the room top bar to start an audio or video call. All room members receive an invitation notification.
+  </Step>
+  <Step title="Join an active call">
+    When a call is already in progress in a room, a banner appears in the timeline. Tap **Join** to enter the call.
+  </Step>
+  <Step title="End the call">
+    Tap the hang-up button to leave. The call continues for other participants until everyone leaves.
+  </Step>
+</Steps>
+
+<Note>
+Element Call links (for example `https://call.element.io/Example`) can also be opened directly from the app via deep links. See the [deep links](/features/deep-links) page for details.
+</Note>
+
+## Pinned messages
+
+Room moderators can pin important messages so they are easy to find. A banner at the top of the timeline shows the most recently pinned message. Tap the banner to see all pinned messages in the room.

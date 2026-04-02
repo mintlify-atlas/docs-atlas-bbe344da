@@ -1,0 +1,128 @@
+---
+title: "Release process"
+description: "How Element X Android releases are versioned and published to Google Play and F-Droid."
+---
+
+## Version numbering
+
+Element X Android uses a **calendar versioning** scheme:
+
+```
+v<YY>.<MM>.<patch>
+```
+
+Examples from the changelog:
+- `v26.04.0` — first release of April 2026
+- `v26.03.4` — fourth patch of March 2026
+
+The major and minor segments represent the year and month of the release. The patch number increments for hotfix releases within the same month.
+
+---
+
+## Changelog format
+
+The changelog is generated automatically from **PR titles and labels**. The `CHANGES.md` file groups entries by the `PR-` label applied to each pull request.
+
+A typical release entry looks like:
+
+```markdown
+Changes in Element X v26.04.0
+=============================
+
+## What's Changed
+### ✨ Features
+* Add floating/sticky date badge in the timeline by @contributor in #6496
+### 🐛 Bugfixes
+* Fix ForegroundServiceDidNotStartInTimeException by @contributor in #6470
+### 🗣 Translations
+* Sync Strings by @ElementBot in #6486
+### 🧱 Build
+* CI: yet another Maestro fix by @contributor in #6505
+### 📄 Documentation
+* Add some instructions for features to the community PR notice by @contributor in #6465
+### Dependency upgrades
+* Update metro to v0.11.4 by @renovate[bot] in #6448
+```
+
+### PR title rules
+
+- The PR title becomes the changelog entry verbatim — make it descriptive and user-facing.
+- Do not prefix with "Fixes #…" or "Closes #…".
+- Use sentence case (not title case).
+
+### PR- labels
+
+Every PR must have **exactly one** `PR-` label. The label determines which section of the changelog the entry appears in.
+
+| Label | Changelog section |
+| :--- | :--- |
+| `PR-Feature` | ✨ Features |
+| `PR-Bugfix` | 🐛 Bugfixes |
+| `PR-Translations` | 🗣 Translations |
+| `PR-Build` | 🧱 Build |
+| `PR-Documentation` | 📄 Documentation |
+| `PR-Dependencies` | Dependency upgrades |
+
+<Note>
+The label can be added by the PR author or reviewer, and can be applied after the PR has been merged — as long as the release has not yet been cut.
+</Note>
+
+---
+
+## Release branches and cadence
+
+- Releases are cut from the `develop` branch approximately every **10 working days**.
+- The `develop` branch must always be in a **releasable state**.
+- Incomplete features must be hidden behind a feature flag until they are ready.
+- A release candidate is created first and tested by the team before the final release is published.
+
+<Warning>
+Do not merge high-risk PRs (e.g., database migrations, SDK reworks, Realm upgrades) immediately before a release. Merge them after a release so there is time to catch regressions before the next release candidate.
+</Warning>
+
+---
+
+## Database migrations
+
+Nightly build users run on `develop` and apply incremental database migrations. Multiple migrations between releases are acceptable. What is **not** acceptable is modifying an existing migration step already present on `develop`:
+
+- `develop` users migrate: version 11 → 12 → 13 → 14.
+- Production users apply all steps at once when they upgrade.
+
+Adding new migration steps is fine. Amending existing steps on `develop` is not.
+
+---
+
+## Distribution channels
+
+| Channel | Details |
+| :--- | :--- |
+| **Google Play** | Production releases published as an Android App Bundle (`.aab`). |
+| **F-Droid** | Built and published by the F-Droid infrastructure from source. Uses the `Fdroid` build variant (no proprietary services). |
+| **GitHub Releases** | Universal APK and signed `.aab` attached to each release tag. |
+| **Firebase App Distribution** | Nightly builds from `develop`, updated daily. |
+
+---
+
+## How release builds are produced
+
+Release builds are produced by CI, not on developer machines.
+
+<Steps>
+  <Step title="Release candidate build">
+    CI compiles the `GplayRelease` and `FdroidRelease` variants from the release branch. R8 (code shrinking and obfuscation) runs at this stage — it does **not** run on regular PR CI runs.
+  </Step>
+  <Step title="Signing">
+    The release build is signed using the production keystore. Nightly builds use a separate nightly key (`io.element.android.x.nightly`).
+  </Step>
+  <Step title="Publication">
+    The signed `.aab` is uploaded to Google Play. The GitHub Release is created with the universal APK and `.aab` as attached assets.
+  </Step>
+  <Step title="Changelog">
+    `CHANGES.md` is updated with the generated release notes based on merged PR titles and labels since the previous release.
+  </Step>
+</Steps>
+
+<Note>
+R8 is skipped on PR CI to keep build times short (rule: CI must be fast). This means R8-specific issues may surface only in nightly or release builds. Nightly build failures are monitored by the team and addressed promptly.
+</Note>

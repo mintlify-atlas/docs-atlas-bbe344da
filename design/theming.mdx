@@ -1,0 +1,100 @@
+---
+title: "Theming and UI guidelines"
+description: "Light/dark mode, importing from Figma, and icon management for Element X Android."
+---
+
+Element X Android supports light and dark mode throughout. All UI must respond correctly to theme changes without requiring any additional logic in individual screens.
+
+## Light and dark mode
+
+Use semantic theme attributes and Compound tokens — never hardcode color values. `ElementTheme.colors.*` tokens automatically resolve to the correct value for the active theme at runtime.
+
+```kotlin
+// Correct — adapts to light/dark automatically
+Text(
+    text = label,
+    color = ElementTheme.colors.textPrimary,
+)
+
+// Incorrect — hardcoded, breaks in dark mode
+Text(
+    text = label,
+    color = Color(0xFF000000),
+)
+```
+
+Preview both modes using `@PreviewsDayNight`. Screenshot tests are driven by `@Preview` composables automatically — no additional test code is needed.
+
+## Importing from Figma
+
+Element design work is done in [Figma](https://www.figma.com). When translating a design to code, use the Figma inspect panel to extract the values described below.
+
+### Colors
+
+All Compound colors are already present in the codebase. Map the Figma token name to the corresponding `ElementTheme.colors.*` property. Do not add new color resources unless a color is genuinely custom and not part of Compound.
+
+### Text styles
+
+Click a text element in Figma to see its type style in the right panel. Map this to the closest `ElementTheme.typography.*` token. Do not create new text styles unless there is no matching token.
+
+### Dimensions
+
+Click any element in Figma to read its dimensions. Hover over adjacent elements to see spacing. Use `dp` values directly in Compose modifiers.
+
+```kotlin
+Modifier
+    .padding(horizontal = 16.dp, vertical = 12.dp)
+    .size(width = 240.dp, height = 48.dp)
+```
+
+### Icons
+
+Most icons are available in the [Compound icon library](https://compound.element.io/?path=/docs/tokens-icons--docs) and accessed via `CompoundIcons.IconName()`. For custom icons not in Compound, follow the workflow below.
+
+<Steps>
+  <Step title="Select the element in Figma">
+    Click the icon or graphic to export. If the wrong layer is highlighted, use the left panel to select the correct parent layer.
+  </Step>
+  <Step title="Export as SVG">
+    In the right panel, click **Export**. Set the format to **SVG**. Preview the export to confirm the correct asset is selected, then click **Export** and save the file locally. Unzip if necessary.
+  </Step>
+  <Step title="Import into Android Studio">
+    Right-click the target `drawable` folder in the project explorer, then choose **New → Vector Asset**. Select **Local file** and point it at the exported SVG. Update the filename to follow the `ic_` naming convention, then click **Next → Finish**.
+  </Step>
+  <Step title="Fix tinting">
+    Open the generated vector drawable. Optionally replace hardcoded fill colors with `#FF0000` (red) to confirm the drawable is correctly tinted at runtime via `ImageVector` or `Icon` tint parameters.
+  </Step>
+</Steps>
+
+<Note>
+  Prefer Compound icons over custom drawables. Only follow the custom icon workflow when the required icon is not available in Compound and cannot be contributed upstream in time.
+</Note>
+
+## Figma links
+
+Key design files for Element X Android:
+
+<CardGroup cols={2}>
+  <Card title="Compound Android components" icon="layout-grid" href="https://www.figma.com/file/G1xy0HDZKJf5TCRFmKb5d5/Compound-Android-Components">
+    Component library used across the app.
+  </Card>
+  <Card title="Compound styles" icon="palette" href="https://www.figma.com/file/PpKepmHKGikp33Ql7iivbn/Compound-Styles?type=design">
+    Color, typography, and spacing tokens.
+  </Card>
+  <Card title="Login flow" icon="log-in" href="https://www.figma.com/file/xdV4PuI3DlzA1EiBvbrggz/Login-Flow-v2">
+    Login and authentication screens.
+  </Card>
+  <Card title="Timeline" icon="messages-square" href="https://www.figma.com/file/x1HYYLYMmbYnhfoz2c2nGD/%5BRiotX%5D-Misc?node-id=0%3A1">
+    Room timeline and message rendering.
+  </Card>
+  <Card title="Voice messages" icon="mic" href="https://www.figma.com/file/uaWc62Ux2DkZC4OGtAGcNc/Voice-Messages?node-id=473%3A12">
+    Voice message recording and playback UI.
+  </Card>
+  <Card title="Compound icons" icon="image" href="https://www.figma.com/file/gkNXqPoiJhEv2wt0EJpew4/Compound-Icons">
+    Full icon set and contribution guidelines.
+  </Card>
+</CardGroup>
+
+<Note>
+  Most Figma links require an Element organisation account to access.
+</Note>
